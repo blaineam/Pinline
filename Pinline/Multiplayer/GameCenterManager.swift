@@ -10,7 +10,13 @@ import PinlineCore
 @MainActor
 final class GameCenterManager: ObservableObject {
 
-    static let winsLeaderboardID = "pinline.global.wins"
+    // MARK: - Leaderboard IDs (must match what asc-leaderboards.swift creates)
+
+    static let winsLeaderboardID         = "pinline.global.wins"
+    static let highScoreLeaderboardID    = "pinline.global.highScore"
+    static let bullseyesLeaderboardID    = "pinline.global.bullseyes"
+    static let streakLeaderboardID       = "pinline.global.streak"
+    static let avgScoreLeaderboardID     = "pinline.global.avgScore"
 
     @Published var isAuthenticated = false
     @Published var localPlayer: Player?
@@ -197,6 +203,44 @@ final class GameCenterManager: ObservableObject {
             )
         } catch {
             // Telemetry only; ignore submission failures.
+        }
+    }
+
+    /// Push the full bag of post-match leaderboard values. Called after
+    /// `LeaderboardStats.recordMatch(...)` has rolled the match into the
+    /// persisted stats. Each individual submitScore call swallows its
+    /// error so a transient network blip on one leaderboard doesn't
+    /// abort the rest.
+    ///
+    /// All five leaderboards use BEST_SCORE submission, so resubmitting
+    /// the same value (or a lower one) on every match completion is safe
+    /// — Game Center keeps the player's max and ignores regressions.
+    func submitMatchLeaderboards(_ submission: LeaderboardStats.Submission) async {
+        guard isAuthenticated else { return }
+
+        // (leaderboardID, value, gate) — `gate` is a precondition we
+        // re-check before submitting, used to skip the average leaderboard
+        // until the player has shot enough arrows for it to be meaningful.
+        let pushes: [(id: String, value: Int, gate: Bool)] = [
+            (Self.highScoreLeaderboardID, submission.bestMatchScore, true),
+            (Self.bullseyesLeaderboardID, submission.totalBullseyes, true),
+            (Self.streakLeaderboardID,    submission.bestStreak,     true),
+            (Self.avgScoreLeaderboardID,  submission.averageScoreTimes100,
+             submission.totalArrowsAfter >= LeaderboardStats.avgScoreSubmitThreshold)
+        ]
+
+        for push in pushes {
+            guard push.gate else { continue }
+            do {
+                try await GKLeaderboard.submitScore(
+                    push.value,
+                    context: 0,
+                    player: GKLocalPlayer.local,
+                    leaderboardIDs: [push.id]
+                )
+            } catch {
+                // Per-leaderboard failures are non-fatal — telemetry only.
+            }
         }
     }
 

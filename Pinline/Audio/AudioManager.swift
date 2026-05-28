@@ -89,6 +89,20 @@ final class AudioManager: ObservableObject {
         musicPlayer?.start()
     }
 
+    /// Pause the procedural ambient music. Called at match end so the
+    /// music's 24-second loop-boundary scheduling doesn't compete with
+    /// SwiftUI's ResultsView compose work on the main thread (the user
+    /// observed the results screen rendering only after the music briefly
+    /// stopped — turned out to be the music's `scheduleNextLoop` main-
+    /// queue hop colliding with the route-swap compose).
+    ///
+    /// Idempotent. Music will resume on next `startAmbient()` (e.g. on
+    /// return to menu via `session.returnToMenu()` → user navigates back
+    /// to game).
+    func stopAmbient() {
+        musicPlayer?.stop()
+    }
+
     // MARK: - SFX
 
     func playRelease() {

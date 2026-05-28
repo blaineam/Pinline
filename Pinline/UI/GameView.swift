@@ -78,12 +78,13 @@ struct GameView: View {
                     sightZoomed: $sightZoomed,
                     onRelease: handleRelease
                 )
-                // Disable taps when it's the opponent's turn (online or
-                // iMessage matches). Without this the player could draw &
-                // release a shot that would never actually be sent — only
-                // the active participant's arrows count.
-                .allowsHitTesting(isLocalTurn)
-                .opacity(isLocalTurn ? 1.0 : 0.0)
+                // Disable taps ONLY for online / iMessage matches when
+                // it's the opponent's turn. Pass-and-play always keeps
+                // the controls live — both players share the device, so
+                // whichever slot is the active shooter, the touches
+                // belong to whoever's holding the phone.
+                .allowsHitTesting(!shouldLockControls)
+                .opacity(shouldLockControls ? 0.0 : 1.0)
                 .onChange(of: engine.stage) { _, newStage in
                     handleStageChange(newStage)
                 }
@@ -276,6 +277,21 @@ struct GameView: View {
         match.isLocalTurn(localPlayerId: localPlayerId)
     }
 
+    /// Should the bow controls be locked because it's the opponent's turn?
+    ///
+    /// ONLY applies to online / iMessage matches — in pass-and-play, BOTH
+    /// players shoot from the same device, so the bow is always available
+    /// regardless of which slot is the current shooter. Without this gate,
+    /// player 2 in a pass-and-play match would have their controls hidden
+    /// because `Match.localPlayerSlot(matching:)` resolves to `.one` (the
+    /// local user built player1) and `isLocalTurn` reads as false the
+    /// moment the match advances `currentShooter` to `.two`. That was the
+    /// "player 2 can never take their first turn" lockup.
+    private var shouldLockControls: Bool {
+        guard isOnlineMatch || isIMessageMatch else { return false }
+        return !isLocalTurn
+    }
+
     /// Display name of the opponent — the player whose slot is NOT the
     /// local player's. Used in the "Waiting for opponent" overlay.
     private var opponentName: String {
@@ -432,6 +448,13 @@ struct GameView: View {
                 shotEngine = nil
                 lastShot = nil
                 scorePopup = nil
+                // Pause the procedural ambient music — its 24-second
+                // scheduleNextLoop dispatch chain was contending with
+                // SwiftUI's compose work for ResultsView (the user
+                // observed Results not fully showing up until "the music
+                // stopped"). Music resumes automatically on the next
+                // returnToMenu().
+                audio.stopAmbient()
                 // For online matches, submit the final turn to Game Center
                 // BEFORE routing to results so the opponent gets the
                 // final state via the listener. For iMessage matches,

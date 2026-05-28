@@ -4,6 +4,7 @@ import PinlineCore
 struct ResultsView: View {
 
     @EnvironmentObject private var session: GameSession
+    @EnvironmentObject private var audio: AudioManager
     let match: Match
 
     var body: some View {
@@ -56,6 +57,10 @@ struct ResultsView: View {
                     // because UIKit hasn't drawn the tap state yet by the
                     // time we start ~hundreds of ms of compose work.
                     let captured = match
+                    // Music was paused at match end (to keep the
+                    // procedural loop scheduler from contending with
+                    // ResultsView compose). Restart it for the new match.
+                    audio.startAmbient()
                     DispatchQueue.main.async {
                         session.rematch(from: captured)
                     }
@@ -70,6 +75,8 @@ struct ResultsView: View {
                 Button("Main menu") {
                     // Same deferred pattern as Rematch — let the button
                     // tap render before SwiftUI re-evaluates MainMenuView.
+                    // Restart the ambient music (paused at match end).
+                    audio.startAmbient()
                     DispatchQueue.main.async {
                         session.returnToMenu()
                     }

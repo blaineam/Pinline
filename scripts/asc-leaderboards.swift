@@ -6,8 +6,8 @@
 //   1. Mints an ES256 JWT signed with the local .p8 key.
 //   2. Looks up the Pinline app by bundle ID.
 //   3. Ensures a GameCenterDetail row exists on the app.
-//   4. Creates the "Global Wins" leaderboard if it isn't already there.
-//   5. Adds the English (U.S.) localization.
+//   4. Creates each Pinline leaderboard that isn't already there.
+//   5. Adds the English (U.S.) localization for each.
 //
 // Safe to re-run — each step is GET-first, POST-only-if-missing.
 //
@@ -22,13 +22,61 @@ import CryptoKit
 // MARK: - Config
 
 let bundleId = "com.blainemiller.pinline"
-
-let leaderboardRef = "Global Wins"
-let leaderboardVendorId = "pinline.global.wins"
 let locale = "en-US"
-let localizedName = "Most Wins"
-let formatterSuffix = "wins"
-let formatterSuffixSingular = "win"
+
+/// Each Pinline leaderboard. `referenceName` is the internal label that
+/// shows up in ASC. `vendorIdentifier` is what the in-app submit calls use
+/// (`GKLeaderboard.submitScore` references it). `localizedName` is what
+/// players see in the Game Center UI. The two formatter suffixes are the
+/// units shown after the score ("Bob — 42 wins" vs "Bob — 42 win").
+struct LeaderboardSpec {
+    let referenceName: String
+    let vendorIdentifier: String
+    let localizedName: String
+    let formatterSuffix: String
+    let formatterSuffixSingular: String
+}
+
+let leaderboards: [LeaderboardSpec] = [
+    LeaderboardSpec(
+        referenceName: "Global Wins",
+        vendorIdentifier: "pinline.global.wins",
+        localizedName: "Most Wins",
+        formatterSuffix: "wins",
+        formatterSuffixSingular: "win"
+    ),
+    LeaderboardSpec(
+        referenceName: "Highest Match Score",
+        vendorIdentifier: "pinline.global.highScore",
+        localizedName: "Highest Match Score",
+        formatterSuffix: "points",
+        formatterSuffixSingular: "point"
+    ),
+    LeaderboardSpec(
+        referenceName: "Bullseye Count",
+        vendorIdentifier: "pinline.global.bullseyes",
+        localizedName: "Bullseyes",
+        formatterSuffix: "bullseyes",
+        formatterSuffixSingular: "bullseye"
+    ),
+    LeaderboardSpec(
+        referenceName: "Online Win Streak",
+        vendorIdentifier: "pinline.global.streak",
+        localizedName: "Best Win Streak",
+        formatterSuffix: "wins",
+        formatterSuffixSingular: "win"
+    ),
+    // Average score per arrow is submitted as (score × 100) / arrows so
+    // we can use INTEGER formatter while still showing 2 decimals of
+    // precision in the unit label.
+    LeaderboardSpec(
+        referenceName: "Average Score (×100)",
+        vendorIdentifier: "pinline.global.avgScore",
+        localizedName: "Average Score",
+        formatterSuffix: "× 100",
+        formatterSuffixSingular: "× 100"
+    )
+]
 
 // MARK: - Env + key
 
@@ -80,7 +128,6 @@ func mintJWT() throws -> String {
     let payloadData = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
     let signingInput = "\(base64URL(headerData)).\(base64URL(payloadData))"
     let signature = try key.signature(for: Data(signingInput.utf8))
-    // ES256 JWT requires raw r||s (64 bytes), which is exactly rawRepresentation.
     return "\(signingInput).\(base64URL(signature.rawRepresentation))"
 }
 
@@ -101,8 +148,6 @@ struct APIError: Error, CustomStringConvertible {
 }
 
 func apiRequest(method: String, path: String, body: Any? = nil) throws -> Any? {
-    // The path already includes any query string (with percent-encoded brackets
-    // for JSON:API filters). URLComponents leaves valid encoded chars alone.
     guard
         let components = URLComponents(string: "https://api.appstoreconnect.apple.com\(path)"),
         let url = components.url
@@ -139,8 +184,6 @@ func apiRequest(method: String, path: String, body: Any? = nil) throws -> Any? {
     return try JSONSerialization.jsonObject(with: data, options: [])
 }
 
-// MARK: - Helpers to walk the JSON:API responses
-
 func dataArray(_ resp: Any?) -> [[String: Any]] {
     ((resp as? [String: Any])?["data"] as? [[String: Any]]) ?? []
 }
@@ -154,8 +197,6 @@ func id(_ obj: [String: Any]?) -> String? { obj?["id"] as? String }
 print("→ Looking up app for bundle ID \(bundleId)…")
 let appsResp: Any?
 do {
-    // Brackets in query keys are valid JSON:API filter syntax; URLComponents
-    // leaves them alone, App Store Connect expects them un-encoded.
     appsResp = try apiRequest(method: "GET", path: "/v1/apps?filter%5BbundleId%5D=\(bundleId)")
 } catch {
     print("✗ Lookup failed: \(error)")
@@ -214,114 +255,113 @@ guard let detailId = detailId else {
     exit(3)
 }
 
-// MARK: - 3. Create leaderboard (or skip if it exists)
+// MARK: - 3. List existing leaderboards once (shared across iterations)
 
-print("→ Checking for leaderboard '\(leaderboardVendorId)'…")
-var leaderboardId: String?
+print("→ Fetching existing leaderboards on the app…")
+var existingByVendorId: [String: String] = [:]
 do {
-    // The API doesn't allow filter[vendorIdentifier], so we list all leaderboards
-    // on this gameCenterDetail and match the vendorIdentifier attribute locally.
     let resp = try apiRequest(
         method: "GET",
         path: "/v1/gameCenterDetails/\(detailId)/gameCenterLeaderboards?limit=200"
     )
     for obj in dataArray(resp) {
         let attrs = obj["attributes"] as? [String: Any]
-        if let vid = attrs?["vendorIdentifier"] as? String, vid == leaderboardVendorId,
-           let lid = id(obj) {
-            leaderboardId = lid
-            print("   leaderboard exists (\(lid))")
-            break
+        if let vid = attrs?["vendorIdentifier"] as? String, let lid = id(obj) {
+            existingByVendorId[vid] = lid
         }
     }
-    if leaderboardId == nil {
-        print("   not found — will create")
-    }
+    print("   found \(existingByVendorId.count) existing leaderboard(s)")
 } catch {
     print("✗ Could not list existing leaderboards: \(error)")
     exit(4)
 }
 
-if leaderboardId == nil {
-    print("→ Creating leaderboard…")
-    do {
-        // App Store Connect enums for leaderboards:
-        //   defaultFormatter: INTEGER, FIXED_POINT, ELAPSED_TIME, etc.
-        //   submissionType:   BEST_SCORE, MOST_RECENT_SCORE
-        //   scoreSortType:    ASC  (lower is better, e.g. time trials)
-        //                   | DESC (higher is better — wins, points, etc.)
-        let resp = try apiRequest(method: "POST", path: "/v1/gameCenterLeaderboards", body: [
-            "data": [
-                "type": "gameCenterLeaderboards",
-                "attributes": [
-                    "referenceName": leaderboardRef,
-                    "vendorIdentifier": leaderboardVendorId,
-                    "defaultFormatter": "INTEGER",
-                    "submissionType": "BEST_SCORE",
-                    "scoreSortType": "DESC",
-                    "scoreRangeStart": "0",
-                    "scoreRangeEnd": "999999999"
-                ],
-                "relationships": [
-                    "gameCenterDetail": [
-                        "data": ["type": "gameCenterDetails", "id": detailId]
+// MARK: - 4. Create + localize each leaderboard in the spec list
+
+func ensureLeaderboard(_ spec: LeaderboardSpec) {
+    print("→ \(spec.vendorIdentifier) (\(spec.referenceName))…")
+
+    var leaderboardId: String? = existingByVendorId[spec.vendorIdentifier]
+    if let lid = leaderboardId {
+        print("   exists (\(lid))")
+    } else {
+        print("   creating…")
+        do {
+            let resp = try apiRequest(method: "POST", path: "/v1/gameCenterLeaderboards", body: [
+                "data": [
+                    "type": "gameCenterLeaderboards",
+                    "attributes": [
+                        "referenceName": spec.referenceName,
+                        "vendorIdentifier": spec.vendorIdentifier,
+                        "defaultFormatter": "INTEGER",
+                        "submissionType": "BEST_SCORE",
+                        "scoreSortType": "DESC",
+                        "scoreRangeStart": "0",
+                        "scoreRangeEnd": "999999999"
+                    ],
+                    "relationships": [
+                        "gameCenterDetail": [
+                            "data": ["type": "gameCenterDetails", "id": detailId]
+                        ]
                     ]
                 ]
-            ]
-        ])
-        if let obj = dataObject(resp), let lid = id(obj) {
-            leaderboardId = lid
-            print("   created (\(lid))")
+            ])
+            if let obj = dataObject(resp), let lid = id(obj) {
+                leaderboardId = lid
+                print("   created (\(lid))")
+            }
+        } catch {
+            print("   ✗ create failed: \(error)")
+            return
+        }
+    }
+
+    guard let leaderboardId = leaderboardId else { return }
+
+    // Localization
+    do {
+        let existing = try apiRequest(
+            method: "GET",
+            path: "/v1/gameCenterLeaderboards/\(leaderboardId)/localizations"
+        )
+        let hasEnglish = dataArray(existing).contains { obj in
+            ((obj["attributes"] as? [String: Any])?["locale"] as? String) == locale
+        }
+        if hasEnglish {
+            print("   localization: already has \(locale)")
+        } else {
+            _ = try apiRequest(method: "POST", path: "/v1/gameCenterLeaderboardLocalizations", body: [
+                "data": [
+                    "type": "gameCenterLeaderboardLocalizations",
+                    "attributes": [
+                        "locale": locale,
+                        "name": spec.localizedName,
+                        "formatterSuffix": spec.formatterSuffix,
+                        "formatterSuffixSingular": spec.formatterSuffixSingular
+                    ],
+                    "relationships": [
+                        "gameCenterLeaderboard": [
+                            "data": ["type": "gameCenterLeaderboards", "id": leaderboardId]
+                        ]
+                    ]
+                ]
+            ])
+            print("   localization: created \(locale)")
         }
     } catch {
-        print("✗ Could not create leaderboard: \(error)")
-        exit(4)
+        print("   ⚠ localization failed (continuing): \(error)")
     }
 }
 
-guard let leaderboardId = leaderboardId else {
-    print("✗ Could not resolve leaderboard ID.")
-    exit(4)
-}
-
-// MARK: - 4. English localization
-
-print("→ Ensuring \(locale) localization…")
-do {
-    let existing = try apiRequest(
-        method: "GET",
-        path: "/v1/gameCenterLeaderboards/\(leaderboardId)/localizations"
-    )
-    let hasEnglish = dataArray(existing).contains { obj in
-        ((obj["attributes"] as? [String: Any])?["locale"] as? String) == locale
-    }
-    if hasEnglish {
-        print("   already has \(locale) — skipping")
-    } else {
-        _ = try apiRequest(method: "POST", path: "/v1/gameCenterLeaderboardLocalizations", body: [
-            "data": [
-                "type": "gameCenterLeaderboardLocalizations",
-                "attributes": [
-                    "locale": locale,
-                    "name": localizedName,
-                    "formatterSuffix": formatterSuffix,
-                    "formatterSuffixSingular": formatterSuffixSingular
-                ],
-                "relationships": [
-                    "gameCenterLeaderboard": [
-                        "data": ["type": "gameCenterLeaderboards", "id": leaderboardId]
-                    ]
-                ]
-            ]
-        ])
-        print("   created \(locale)")
-    }
-} catch {
-    print("⚠ Localization step failed (continuing): \(error)")
+for spec in leaderboards {
+    ensureLeaderboard(spec)
 }
 
 print("")
 print("✓ Done.")
 print("   app: \(appId)")
 print("   gameCenterDetail: \(detailId)")
-print("   leaderboard: \(leaderboardId) (\(leaderboardVendorId))")
+print("   leaderboards configured: \(leaderboards.count)")
+for spec in leaderboards {
+    print("     • \(spec.vendorIdentifier)")
+}

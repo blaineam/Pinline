@@ -74,6 +74,19 @@ final class GameSession: ObservableObject {
     }
 
     func bootstrap() async {
+        // Screenshot-mode short circuit. The capture-appstore-previews.sh
+        // script launches the app with `-pinlineScreenshotRoute <name>` so
+        // we can fly directly to a specific screen for an App Store
+        // capture, skipping the user-interaction needed to get there.
+        // Recognised values: menu, lobby, game-olympic, game-animals,
+        // results, waiting. If unset, this falls through to the normal
+        // bootstrap path.
+        if let screenshotRoute = UserDefaults.standard.string(forKey: "pinlineScreenshotRoute") {
+            tutorialSeen = true   // suppress first-launch coachmarks
+            applyScreenshotRoute(screenshotRoute)
+            return
+        }
+
         await gameCenter.authenticate()
         if let player = gameCenter.localPlayer {
             self.localPlayer = player
@@ -140,20 +153,41 @@ final class GameSession: ObservableObject {
         // closed out and any further updates from Game Center for this
         // match aren't actionable.
         currentGKMatch = nil
-        // Submit the leaderboard score for the winner.
-        if case .gameCenter = matchOrigin {
-            let localId = gameCenter.localPlayer?.id ?? localPlayer.id
-            let won: Bool = {
-                switch match.outcome {
-                case .player1Won: return match.player1.id == localId
-                case .player2Won: return match.player2.id == localId
-                default: return false
-                }
-            }()
-            if won {
-                Task { await gameCenter.submitWin() }
+
+        // Roll the just-completed match into the persisted leaderboard
+        // stats (best match score, total bullseyes, win streak, etc.) and
+        // push the resulting bag of values to Game Center.
+        //
+        // wasLocalWin is only meaningful for online matches — pass-and-play
+        // and iMessage matches pass nil so the streak counter isn't touched
+        // (those wins aren't competitive against the global pool).
+        let localId = gameCenter.localPlayer?.id ?? localPlayer.id
+        let wasLocalWin: Bool?
+        switch matchOrigin {
+        case .gameCenter:
+            switch match.outcome {
+            case .player1Won: wasLocalWin = match.player1.id == localId
+            case .player2Won: wasLocalWin = match.player2.id == localId
+            default:          wasLocalWin = false
             }
+        case .local, .iMessage:
+            wasLocalWin = nil
         }
+        let submission = LeaderboardStats.recordMatch(
+            match,
+            wasLocalWin: wasLocalWin,
+            localPlayerId: localId
+        )
+        // Most-wins leaderboard fires only on an online win — the other
+        // four submit on every match completion (BEST_SCORE keeps the
+        // user's max, so resubmitting on every match is safe).
+        Task {
+            if wasLocalWin == true {
+                await gameCenter.submitWin()
+            }
+            await gameCenter.submitMatchLeaderboards(submission)
+        }
+
         route = .results(match)
     }
 
@@ -224,5 +258,131 @@ final class GameSession: ObservableObject {
             currentGKMatch = nil
             if case .game = route { route = .menu }
         }
+    }
+
+    // MARK: - Screenshot routing
+
+    /// Route the app to a specific screen for App Store screenshot capture.
+    /// Used by capture-appstore-previews.sh. Read from UserDefaults so the
+    /// caller can set it once via `-pinlineScreenshotRoute <name>` launch
+    /// argument and we pick it up at bootstrap time.
+    private func applyScreenshotRoute(_ name: String) {
+        // Deterministic players so the framing reads the same across runs.
+        let hero = Player(
+            id: "screenshot.local",
+            displayName: "You",
+            bowColorHex: "FF6D2A"
+        )
+        let villain = Player(
+            id: Player.localChallenger.id,
+            displayName: "Challenger",
+            bowColorHex: "2E63C8"
+        )
+
+        switch name {
+        case "menu":
+            route = .menu
+
+        case "lobby":
+            route = .lobby(.classic)
+
+        case "game-olympic":
+            // Mid-match Olympic shot. A few arrows recorded so the
+            // HUD shows a real-looking running score.
+            var match = Match(
+                format: .classic,
+                player1: hero,
+                player2: villain,
+                targetMode: .olympic,
+                rangeSeed: 4242
+            )
+            match = seedPracticeShots(into: match, p1Total: 25, p2Total: 22)
+            matchOrigin = .local
+            route = .game(match)
+
+        case "game-animals":
+            // Same idea, but in 3D Animals so we get a whitetail in
+            // the frame for the more memorable screenshot.
+            var match = Match(
+                format: .classic,
+                player1: hero,
+                player2: villain,
+                targetMode: .animalsOnly,
+                rangeSeed: 9999
+            )
+            match = seedPracticeShots(into: match, p1Total: 18, p2Total: 15)
+            matchOrigin = .local
+            route = .game(match)
+
+        case "results":
+            // A completed Classic match with the hero winning. Lets the
+            // capture frame the results screen with realistic totals.
+            var match = Match(
+                format: .classic,
+                player1: hero,
+                player2: villain,
+                targetMode: .olympic,
+                rangeSeed: 1337
+            )
+            match = seedPracticeShots(into: match, p1Total: 30, p2Total: 27)
+            match.outcome = .player1Won
+            matchOrigin = .local
+            route = .results(match)
+
+        default:
+            route = .menu
+        }
+    }
+
+    /// Manufacture a small number of recorded shots so the HUD and Results
+    /// screens have realistic numbers during screenshot capture. Distributes
+    /// totals roughly evenly across the format's arrows-per-end.
+    private func seedPracticeShots(into match: Match, p1Total: Int, p2Total: Int) -> Match {
+        var m = match
+        let endsTaken = 2
+        let perEnd = m.format.arrowsPerEnd
+        m.endIndex = endsTaken
+        m.arrowIndex = 0
+        m.currentShooter = .one
+        var p1: [Shot] = []
+        var p2: [Shot] = []
+        var p1Remaining = p1Total
+        var p2Remaining = p2Total
+        for endIdx in 0..<endsTaken {
+            for arrowIdx in 0..<perEnd {
+                let p1Score = min(p1Remaining, max(0, p1Total / (endsTaken * perEnd) + (arrowIdx.isMultiple(of: 2) ? 1 : 0)))
+                let p2Score = min(p2Remaining, max(0, p2Total / (endsTaken * perEnd) + (arrowIdx == 1 ? 1 : 0)))
+                p1Remaining -= p1Score
+                p2Remaining -= p2Score
+                let station = ShotStation(
+                    distanceMeters: 30,
+                    target: .olympic,
+                    wind: Wind(headingRadians: 0, speedMetersPerSecond: 0),
+                    sceneTheme: .forestClearing,
+                    timeOfDay: .noon,
+                    weather: .clear
+                )
+                p1.append(Shot(
+                    endIndex: endIdx, arrowIndex: arrowIdx,
+                    station: station,
+                    chosenPinYards: 30,
+                    aimOffset: AimOffset(xMeters: 0, yMeters: 0),
+                    hitPoint: HitPoint(xMeters: 0, yMeters: 0),
+                    score: p1Score,
+                    holdSeconds: 2.0
+                ))
+                p2.append(Shot(
+                    endIndex: endIdx, arrowIndex: arrowIdx,
+                    station: station,
+                    chosenPinYards: 30,
+                    aimOffset: AimOffset(xMeters: 0, yMeters: 0),
+                    hitPoint: HitPoint(xMeters: 0, yMeters: 0),
+                    score: p2Score,
+                    holdSeconds: 2.0
+                ))
+            }
+        }
+        m.shotsByPlayer = [.one: p1, .two: p2]
+        return m
     }
 }
