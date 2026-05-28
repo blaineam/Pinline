@@ -1,0 +1,484 @@
+import UIKit
+import SwiftUI
+import PinlineCore
+
+/// SwiftUI-based landing screen for the iMessage extension.
+///
+/// Visual language mirrors the main menu (sky gradient, mountain silhouettes,
+/// glowing peep-green title) so the bubble UI doesn't feel like a generic
+/// SwiftUI form. iMessage's compact mode is short (~270pt tall), so we keep
+/// the layout dense — title + format picker + action button.
+final class MessagesLandingViewController: UIViewController {
+
+    enum Action {
+        /// Send a brand-new match challenge. Sender picks both the format
+        /// (Quickfire / Classic / Tournament) AND the target mode (Olympic
+        /// vs 3D Animals) so the recipient knows what they're walking into
+        /// when they open the bubble. The target mode is encoded into the
+        /// shared Match payload so both clients render the same targets.
+        case createMatch(MatchFormat, TargetMode)
+        /// Open the host app with the current bubble's match payload so
+        /// the recipient can take their turn.
+        case openApp
+        /// Send the just-completed local turn back to the conversation as
+        /// a new bubble. The payload comes from the App Group shared
+        /// storage that the host app wrote when the local player finished
+        /// their arrow.
+        case sendPendingTurn(Match)
+    }
+
+    private let match: Match?
+    /// Pending outgoing turn the host app just finished. When non-nil
+    /// the landing view shows a "Send your turn" CTA instead of the
+    /// default match-in-progress or new-match UI.
+    private let pendingTurn: Match?
+    private let handler: (Action) -> Void
+
+    init(match: Match?, pendingTurn: Match? = nil, handler: @escaping (Action) -> Void) {
+        self.match = match
+        self.pendingTurn = pendingTurn
+        self.handler = handler
+        super.init(nibName: nil, bundle: nil)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        // Background colour matches the SwiftUI gradient's top stop so the
+        // transition into the SwiftUI content has no flash.
+        view.backgroundColor = UIColor(red: 0.06, green: 0.10, blue: 0.22, alpha: 1)
+
+        let host = UIHostingController(rootView: MessagesLandingView(
+            match: match,
+            pendingTurn: pendingTurn,
+            onAction: { [weak self] in self?.handler($0) }
+        ))
+        host.view.backgroundColor = .clear
+        addChild(host)
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(host.view)
+        NSLayoutConstraint.activate([
+            host.view.topAnchor.constraint(equalTo: view.topAnchor),
+            host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        ])
+        host.didMove(toParent: self)
+    }
+}
+
+private struct MessagesLandingView: View {
+    let match: Match?
+    let pendingTurn: Match?
+    let onAction: (MessagesLandingViewController.Action) -> Void
+
+    @State private var format: MatchFormat = .classic
+    /// Sender's choice of target style. Olympic is the default because it's
+    /// the most recognisable for first-time recipients; the picker lets them
+    /// switch to 3D Animals when challenging an experienced friend. The
+    /// chosen mode rides along in the Match payload so both players see the
+    /// same targets when they open the bubble.
+    @State private var targetMode: TargetMode = .olympic
+
+    /// Brand peep-green — reused on title underglow + action buttons so the
+    /// iMessage UI matches the main menu's accent.
+    private let peepGreen = Color(red: 0.78, green: 0.95, blue: 0.20)
+
+    var body: some View {
+        ZStack {
+            atmosphericBackground
+                .ignoresSafeArea()
+
+            VStack(spacing: 14) {
+                titleBlock
+                    .padding(.top, 12)
+
+                Spacer(minLength: 4)
+
+                // Priority order: a pending outgoing turn (just finished
+                // in the host app) takes precedence over both the
+                // existing-match and new-match flows. The recipient is
+                // about to send the bubble back to the conversation.
+                if let pending = pendingTurn {
+                    pendingTurnBlock(pending)
+                } else if let match {
+                    matchInProgressBlock(match)
+                } else {
+                    newMatchBlock
+                }
+
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 18)
+            .padding(.bottom, 10)
+        }
+        .foregroundColor(.white)
+    }
+
+    // MARK: - Background
+
+    /// Compressed version of the main menu's atmospheric background — sky
+    /// gradient, three mountain bands, foreground hill. No animated sun in
+    /// iMessage (extension lifetimes are short, repeat-forever animations
+    /// waste battery and can cause Messages to evict the extension).
+    private var atmosphericBackground: some View {
+        GeometryReader { geo in
+            ZStack {
+                LinearGradient(
+                    stops: [
+                        .init(color: Color(red: 0.06, green: 0.10, blue: 0.22), location: 0.00),
+                        .init(color: Color(red: 0.15, green: 0.22, blue: 0.42), location: 0.45),
+                        .init(color: Color(red: 0.78, green: 0.46, blue: 0.36), location: 0.85),
+                        .init(color: Color(red: 0.96, green: 0.74, blue: 0.50), location: 1.00)
+                    ],
+                    startPoint: .top, endPoint: .bottom
+                )
+
+                // Single static sun.
+                Circle()
+                    .fill(RadialGradient(
+                        colors: [Color(red: 1.00, green: 0.85, blue: 0.55),
+                                 Color(red: 0.98, green: 0.60, blue: 0.35).opacity(0)],
+                        center: .center, startRadius: 4, endRadius: 50
+                    ))
+                    .frame(width: 130, height: 130)
+                    .position(x: geo.size.width * 0.30, y: geo.size.height * 0.78)
+
+                MiniMountainBand(seed: 11, peaks: 6, baseY: 0.78, amplitude: 0.07,
+                                 color: Color(red: 0.22, green: 0.28, blue: 0.42))
+                MiniMountainBand(seed: 27, peaks: 5, baseY: 0.85, amplitude: 0.09,
+                                 color: Color(red: 0.12, green: 0.18, blue: 0.30))
+                MiniForegroundHill(color: Color(red: 0.04, green: 0.06, blue: 0.12))
+                    .ignoresSafeArea()
+            }
+        }
+    }
+
+    // MARK: - Title
+
+    private var titleBlock: some View {
+        VStack(spacing: 2) {
+            ZStack {
+                Text("PINLINE")
+                    .font(.system(size: 30, weight: .black, design: .rounded))
+                    .kerning(8)
+                    .foregroundStyle(peepGreen)
+                    .blur(radius: 10)
+                    .opacity(0.7)
+
+                Text("PINLINE")
+                    .font(.system(size: 30, weight: .black, design: .rounded))
+                    .kerning(8)
+                    .foregroundStyle(LinearGradient(
+                        colors: [
+                            Color(red: 1.00, green: 0.78, blue: 0.30),
+                            Color(red: 0.98, green: 0.42, blue: 0.18)
+                        ],
+                        startPoint: .top, endPoint: .bottom
+                    ))
+            }
+
+            HStack(spacing: 8) {
+                Image(systemName: "scope")
+                    .font(.caption2)
+                    .foregroundStyle(peepGreen.opacity(0.85))
+                Text("1v1 ARCHERY")
+                    .font(.system(size: 10, weight: .heavy, design: .rounded))
+                    .tracking(4)
+                    .foregroundStyle(.white.opacity(0.75))
+                Image(systemName: "scope")
+                    .font(.caption2)
+                    .foregroundStyle(peepGreen.opacity(0.85))
+            }
+        }
+    }
+
+    // MARK: - Match-in-progress block
+
+    private func matchInProgressBlock(_ match: Match) -> some View {
+        VStack(spacing: 10) {
+            Text("MATCH IN PROGRESS")
+                .font(.system(size: 11, weight: .heavy, design: .rounded))
+                .tracking(3)
+                .foregroundStyle(.white.opacity(0.7))
+
+            HStack(spacing: 18) {
+                ScoreCell(name: match.player1.displayName,
+                          score: match.score(for: .one),
+                          isLeading: match.score(for: .one) >= match.score(for: .two))
+                Text("vs")
+                    .font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.55))
+                ScoreCell(name: match.player2.displayName,
+                          score: match.score(for: .two),
+                          isLeading: match.score(for: .two) >  match.score(for: .one))
+            }
+
+            Text("End \(match.endIndex + 1)/\(match.format.endsCount) • \(match.format.displayName)")
+                .font(.caption2)
+                .foregroundStyle(.white.opacity(0.6))
+
+            AccentButton(title: "Take my turn", icon: "scope") {
+                onAction(.openApp)
+            }
+            .padding(.top, 4)
+        }
+    }
+
+    // MARK: - Pending-outgoing-turn block
+
+    /// Shown when the host app finished a turn and stashed the updated
+    /// match in App Group storage. The recipient just needs to tap "Send"
+    /// and we insert the new bubble into the conversation.
+    private func pendingTurnBlock(_ match: Match) -> some View {
+        VStack(spacing: 10) {
+            Text("YOUR TURN IS READY")
+                .font(.system(size: 11, weight: .heavy, design: .rounded))
+                .tracking(3)
+                .foregroundStyle(.white.opacity(0.7))
+
+            HStack(spacing: 18) {
+                ScoreCell(name: match.player1.displayName,
+                          score: match.score(for: .one),
+                          isLeading: match.score(for: .one) >= match.score(for: .two))
+                Text("vs")
+                    .font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.55))
+                ScoreCell(name: match.player2.displayName,
+                          score: match.score(for: .two),
+                          isLeading: match.score(for: .two) > match.score(for: .one))
+            }
+
+            Text("End \(match.endIndex + 1)/\(match.format.endsCount) • \(match.format.displayName)")
+                .font(.caption2)
+                .foregroundStyle(.white.opacity(0.6))
+
+            AccentButton(title: "Send turn", icon: "paperplane.fill") {
+                onAction(.sendPendingTurn(match))
+            }
+            .padding(.top, 4)
+        }
+    }
+
+    // MARK: - New-match block
+
+    private var newMatchBlock: some View {
+        VStack(spacing: 8) {
+            Text("CHOOSE A FORMAT")
+                .font(.system(size: 11, weight: .heavy, design: .rounded))
+                .tracking(3)
+                .foregroundStyle(.white.opacity(0.7))
+
+            HStack(spacing: 6) {
+                ForEach(MatchFormat.allCases, id: \.self) { f in
+                    FormatPill(format: f, isSelected: format == f) {
+                        format = f
+                    }
+                }
+            }
+
+            Text("TARGETS")
+                .font(.system(size: 11, weight: .heavy, design: .rounded))
+                .tracking(3)
+                .foregroundStyle(.white.opacity(0.7))
+                .padding(.top, 2)
+
+            // Mirror the in-app Settings layout: two side-by-side pills so
+            // the sender can pick Olympic (paper 10-ring) vs 3D Animals
+            // (whitetail/turkey/boar). The recipient is bound to whatever
+            // the sender picks — the mode is encoded into the Match
+            // payload so both clients render the same targets.
+            HStack(spacing: 6) {
+                ForEach(TargetMode.allCases, id: \.self) { mode in
+                    TargetModePill(mode: mode, isSelected: targetMode == mode) {
+                        targetMode = mode
+                    }
+                }
+            }
+
+            AccentButton(title: "Send challenge", icon: "paperplane.fill") {
+                onAction(.createMatch(format, targetMode))
+            }
+            .padding(.top, 2)
+        }
+    }
+}
+
+// MARK: - Building blocks
+
+private struct ScoreCell: View {
+    let name: String
+    let score: Int
+    let isLeading: Bool
+    private let peepGreen = Color(red: 0.78, green: 0.95, blue: 0.20)
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(name)
+                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .foregroundStyle(.white.opacity(0.7))
+                .lineLimit(1)
+            Text("\(score)")
+                .font(.system(size: 30, weight: .black, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(isLeading ? peepGreen : .white)
+        }
+        .frame(minWidth: 64)
+    }
+}
+
+private struct FormatPill: View {
+    let format: MatchFormat
+    let isSelected: Bool
+    let action: () -> Void
+    private let peepGreen = Color(red: 0.78, green: 0.95, blue: 0.20)
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 0) {
+                Text(format.displayName)
+                    .font(.system(size: 11, weight: .heavy, design: .rounded))
+                Text(blurb)
+                    .font(.system(size: 9, weight: .medium, design: .rounded))
+            }
+            .frame(maxWidth: .infinity, minHeight: 38)
+            .background(
+                isSelected
+                    ? AnyShapeStyle(LinearGradient(colors: [peepGreen, peepGreen.opacity(0.75)],
+                                                   startPoint: .leading, endPoint: .trailing))
+                    : AnyShapeStyle(.ultraThinMaterial)
+            )
+            .foregroundColor(isSelected ? .black : .white)
+            .overlay(
+                RoundedRectangle(cornerRadius: 10)
+                    .stroke(isSelected ? peepGreen : .white.opacity(0.15), lineWidth: 1)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
+    }
+    private var blurb: String {
+        switch format {
+        case .quickfire: return "3×3"
+        case .classic:   return "6×5"
+        case .tournament: return "10×3"
+        }
+    }
+}
+
+/// Side-by-side pill for picking the target mode (Olympic vs 3D Animals).
+/// Visual language matches FormatPill — same height, same border, same
+/// peep-green active state — so the two pickers read as a single row of
+/// controls in the bubble layout.
+private struct TargetModePill: View {
+    let mode: TargetMode
+    let isSelected: Bool
+    let action: () -> Void
+    private let peepGreen = Color(red: 0.78, green: 0.95, blue: 0.20)
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: mode == .olympic ? "scope" : "pawprint.fill")
+                    .font(.system(size: 11, weight: .heavy))
+                Text(mode.displayName)
+                    .font(.system(size: 11, weight: .heavy, design: .rounded))
+            }
+            .frame(maxWidth: .infinity, minHeight: 32)
+            .background(
+                isSelected
+                    ? AnyShapeStyle(LinearGradient(colors: [peepGreen, peepGreen.opacity(0.75)],
+                                                   startPoint: .leading, endPoint: .trailing))
+                    : AnyShapeStyle(Color.white.opacity(0.08))
+            )
+            .foregroundColor(isSelected ? .black : .white)
+            .overlay(
+                RoundedRectangle(cornerRadius: 10)
+                    .stroke(isSelected ? peepGreen : .white.opacity(0.15), lineWidth: 1)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
+    }
+}
+
+private struct AccentButton: View {
+    let title: String
+    let icon: String
+    let action: () -> Void
+    private let peepGreen = Color(red: 0.78, green: 0.95, blue: 0.20)
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                Text(title)
+            }
+            .font(.system(size: 14, weight: .heavy, design: .rounded))
+            .foregroundStyle(.black)
+            .padding(.horizontal, 22)
+            .padding(.vertical, 10)
+            .background(
+                LinearGradient(
+                    colors: [peepGreen, Color(red: 0.55, green: 0.78, blue: 0.10)],
+                    startPoint: .top, endPoint: .bottom
+                )
+            )
+            .clipShape(Capsule())
+            .shadow(color: peepGreen.opacity(0.5), radius: 10)
+        }
+    }
+}
+
+// MARK: - Atmospheric shapes (mini versions of MainMenuView's)
+
+private struct MiniMountainBand: View {
+    let seed: UInt64
+    let peaks: Int
+    let baseY: CGFloat
+    let amplitude: CGFloat
+    let color: Color
+    var body: some View {
+        GeometryReader { geo in
+            Path { path in
+                var rng = SeededRNG(seed: seed)
+                let w = geo.size.width
+                let h = geo.size.height
+                let baseLine = h * baseY
+                path.move(to: CGPoint(x: -2, y: h + 4))
+                path.addLine(to: CGPoint(x: -2, y: baseLine))
+                let segments = peaks * 2
+                for i in 0...segments {
+                    let x = w * CGFloat(i) / CGFloat(segments)
+                    let isPeak = i.isMultiple(of: 2) == false
+                    let jitter = CGFloat(Double.random(in: 0.5...1.0, using: &rng))
+                    let y = isPeak
+                        ? baseLine - amplitude * h * jitter
+                        : baseLine + CGFloat.random(in: -2...2)
+                    path.addLine(to: CGPoint(x: x, y: y))
+                }
+                path.addLine(to: CGPoint(x: w + 2, y: baseLine))
+                path.addLine(to: CGPoint(x: w + 2, y: h + 4))
+                path.closeSubpath()
+            }
+            .fill(color)
+        }
+    }
+}
+
+private struct MiniForegroundHill: View {
+    let color: Color
+    var body: some View {
+        GeometryReader { geo in
+            Path { path in
+                let w = geo.size.width
+                let h = geo.size.height
+                path.move(to: CGPoint(x: 0, y: h))
+                path.addLine(to: CGPoint(x: 0, y: h * 0.92))
+                path.addCurve(
+                    to: CGPoint(x: w, y: h * 0.91),
+                    control1: CGPoint(x: w * 0.35, y: h * 0.86),
+                    control2: CGPoint(x: w * 0.65, y: h * 0.96)
+                )
+                path.addLine(to: CGPoint(x: w, y: h))
+                path.closeSubpath()
+            }
+            .fill(color)
+        }
+    }
+}

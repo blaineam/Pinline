@@ -1,0 +1,22 @@
+## XcodeGen output
+*.xcodeproj/
+*.xcworkspace/
+
+## Xcode
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+
+## Swift
+.build/
+.swiftpm/
+Packages/
+Package.resolved
+
+## macOS
+.DS_Store
+
+## CI artifacts
+*.ipa
+*.xcarchive
