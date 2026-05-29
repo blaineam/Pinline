@@ -16,7 +16,7 @@ settings:
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
     ENABLE_USER_SCRIPT_SANDBOXING: NO
     MARKETING_VERSION: "1.0.0"
-    CURRENT_PROJECT_VERSION: "2"
+    CURRENT_PROJECT_VERSION: "3"
     DEVELOPMENT_TEAM: "8ZVSPZYSVF"
     CODE_SIGN_STYLE: Automatic
     # Treat warnings as errors so they don't slip back in. Covers Swift
@@ -90,6 +90,10 @@ targets:
       - path: Pinline/UI/ArcherySceneView.swift
       - path: Pinline/UI/SightView.swift
       - path: Pinline/UI/BowControlOverlay.swift
+      # SFXGenerator is shared with the in-bubble InMessageAudio so the
+      # extension can play the same bowstring / impact buffers the main
+      # app uses. Pure data — no scene / UI deps.
+      - path: Pinline/Audio/SFXGenerator.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.blainemiller.pinline.messages

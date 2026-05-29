@@ -10,7 +10,7 @@ import PinlineCore
 /// real game — not a 2D approximation.
 ///
 /// Differences from the main `GameView`:
-///   * No `GameSession` / `AudioManager` / `HapticsManager` /
+///   * No `GameSession` / `HapticsManager` /
 ///     `UnitsPreference` dependencies. SFX + music are skipped (audio
 ///     in an iMessage extension is sketchy anyway). Haptics use a
 ///     direct `UIImpactFeedbackGenerator`.
@@ -67,6 +67,10 @@ private struct Content: View {
     @State private var resetNonce: Int = 0
     @State private var scorePopup: IMScorePopup?
     @State private var processedLandingForShot: UUID?
+
+    /// SFX engine for the bubble. Reused for the lifetime of this view
+    /// so the AVAudioEngine isn't rebuilt on every body diff.
+    @State private var audio: InMessageAudio = InMessageAudio()
 
     private let shooterBowColorHex: String
 
@@ -227,6 +231,7 @@ private struct Content: View {
 
     private func startArrowFlight(for shot: Shot) {
         InMessageHaptics.fire()
+        audio.playRelease()
         arrowFlying = true
         lastShot = shot
         // Safety fallback in case SCNAction completion never fires.
@@ -244,6 +249,7 @@ private struct Content: View {
         processedLandingForShot = shot.id
 
         InMessageHaptics.impact(score: shot.score)
+        audio.playImpact(score: shot.score)
 
         let advanced = MatchEngine.recordShot(shot, in: match)
         let popupScore = shot.score
