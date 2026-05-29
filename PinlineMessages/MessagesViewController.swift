@@ -292,18 +292,46 @@ final class MessagesViewController: MSMessagesAppViewController {
             IMessageMatchBridge.clearPendingTurn()
 
         case .rematch(let prior):
-            // Compose a brand-new match with the same players + format +
-            // target mode, then send it as a new bubble. Anti-tamper:
-            // record the fresh state so the first incoming turn for this
-            // new match.id has a baseline to compare against.
+            // **Race-proof rematch.** Three things to fix relative to the
+            // original implementation:
+            //
+            //   1. **iMessageOriginatorId was missing on the rematch** —
+            //      `viewerSlot()` then fell back to the player.id
+            //      heuristic. Now we stamp the rematcher's iMessage
+            //      UUID so the canonical originator signal is present.
+            //
+            //   2. **Random match.id let simultaneous rematches diverge.**
+            //      If A taps Rematch and B taps Rematch in their own
+            //      conversation pane at roughly the same time, two
+            //      completely independent matches with different UUIDs
+            //      were created — neither saw the other's progress. Now
+            //      the rematch.id is DERIVED from prior.id via a
+            //      deterministic hash, so concurrent rematches share
+            //      the same id and the anti-tamper resolver reconciles
+            //      them via progress comparison.
+            //
+            //   3. **Rematcher didn't play first** — `.createMatch`
+            //      expands to the game UI and the originator plays one
+            //      shot before the bubble is sent. Rematch used to drop
+            //      back to the landing UI immediately with the bubble
+            //      showing "originator's turn" (= the rematcher). Now
+            //      it matches .createMatch.
+            let myId = activeConversation?.localParticipantIdentifier.uuidString
+                ?? UUID().uuidString
+            let rematchId = UUID.deterministicRematchID(from: prior.id)
             let fresh = Match(
+                id: rematchId,
                 format: prior.format,
                 player1: prior.player1,
                 player2: prior.player2,
-                targetMode: prior.targetMode
+                targetMode: prior.targetMode,
+                iMessageOriginatorId: myId
             )
             IMessageMatchBridge.recordMatchProgress(fresh)
-            sendMatch(fresh, caption: "Rematch — Pinline \(fresh.format.displayName)")
+            // Same flow as .createMatch — expand to the in-bubble game,
+            // play one shot, then send.
+            requestPresentationStyle(.expanded)
+            presentGameUI(for: fresh)
         }
     }
 

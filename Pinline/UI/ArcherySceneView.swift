@@ -25,11 +25,18 @@ struct ArcherySceneView: UIViewRepresentable {
         view.allowsCameraControl = false
         view.backgroundColor = .black
         view.rendersContinuously = true
-        // Cap the SCN render to 60 fps. iPhone 17 Pro Max defaults to
-        // ProMotion (120 Hz), which doubled the GPU work for a game whose
-        // animation looks identical at 60 fps (low-poly art, slow arc
-        // animations). Cap = half the per-frame GPU cost.
-        view.preferredFramesPerSecond = 60
+        // **No more 60 fps cap.** ProMotion devices (iPhone 13 Pro+,
+        // iPad Pro 2017+) render at 120 Hz when preferredFramesPerSecond
+        // is left at the system default. The earlier 60-cap was set
+        // when the scene was heavier; with the current low-poly load
+        // (lightweight grass field, 84 trees, low-poly mountains) the
+        // GPU has comfortable headroom for 120 Hz frames. User
+        // feedback was that the cinematic follow-cam felt choppy at 60
+        // — a 60 Hz frame on a 120 Hz screen judders every other
+        // refresh, which is exactly that. Setting the value to 0 tells
+        // SceneKit "no explicit preference" so it aligns with the
+        // screen's native refresh rate.
+        view.preferredFramesPerSecond = 0
         // MSAA 4X was the dominant GPU cost on a fragment-heavy scene
         // (mountain rings + tree canopies fill most of the screen). The
         // low-poly art doesn't have hard silhouette aliasing problems that

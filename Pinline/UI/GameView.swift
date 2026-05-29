@@ -638,6 +638,16 @@ final class DisplayLinkBridge {
         let t = BridgeTarget(block: tick)
         self.target = t
         let l = CADisplayLink(target: t, selector: #selector(BridgeTarget.fire))
+        // Throttle to 30 fps. ShotEngine.tick publishes 3-4 properties
+        // on every fire (sightOffset, aimAdjust, holdSeconds, stage)
+        // and every SwiftUI view that observes the engine re-runs its
+        // body for each batch. At 60 fps that was many body re-evals
+        // per second across four observers on a complex SceneKit-
+        // loaded main thread. 30 fps gives sway the same visual
+        // cadence (the eye doesn't track sub-30 Hz sway differences)
+        // and halves the SwiftUI cost. SceneKit's own render loop
+        // still runs at the screen's native refresh rate.
+        l.preferredFrameRateRange = CAFrameRateRange(minimum: 20, maximum: 30, preferred: 30)
         l.add(to: .main, forMode: .common)
         self.link = l
     }

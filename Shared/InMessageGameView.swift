@@ -452,6 +452,9 @@ private final class InMessageDisplayLink {
         let t = BridgeTarget(block: tick)
         self.target = t
         let l = CADisplayLink(target: t, selector: #selector(BridgeTarget.fire))
+        // Match host app — 30 Hz engine tick to halve SwiftUI
+        // re-evaluation overhead during scope holding.
+        l.preferredFrameRateRange = CAFrameRateRange(minimum: 20, maximum: 30, preferred: 30)
         l.add(to: .main, forMode: .common)
         self.link = l
     }
