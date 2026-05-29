@@ -109,13 +109,34 @@ private struct ScoreColumn: View {
     let player: Player
     let score: Int
     let isWinner: Bool
+
+    /// Player's chosen bow colour (the closest customisable colour
+    /// Pinline currently surfaces — a fletching-colour picker is
+    /// coming) used to tint their avatar + name so the results
+    /// panel reads "your-colour vs their-colour" rather than two
+    /// anonymous white labels.
+    private var playerTint: Color {
+        Color(UIColor(hex: player.bowColorHex))
+    }
+
     var body: some View {
-        VStack {
-            Image(systemName: player.avatarSymbol).font(.title)
-            Text(player.displayName).font(.caption.bold())
+        VStack(spacing: 4) {
+            Image(systemName: player.avatarSymbol)
+                .font(.title)
+                .foregroundStyle(playerTint)
+                .shadow(color: playerTint.opacity(0.5), radius: 6)
+            Text(player.displayName)
+                .font(.caption.bold())
+                .foregroundStyle(playerTint)
             Text("\(score)")
                 .font(.system(size: 44, weight: .black, design: .rounded))
                 .foregroundStyle(isWinner ? .yellow : .white)
+            if isWinner {
+                Text("WINNER")
+                    .font(.system(size: 9, weight: .heavy, design: .rounded))
+                    .tracking(2)
+                    .foregroundStyle(.yellow.opacity(0.8))
+            }
         }
     }
 }

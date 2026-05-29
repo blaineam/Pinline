@@ -31,6 +31,16 @@ struct GameView: View {
     /// back via Messages" CTA. Cleared when the user navigates away.
     @State private var pendingIMessageReturn: Bool = false
 
+    /// Opponent's most-recent arrow at the CURRENT station, queued for
+    /// cinematic replay before the local player gets to draw. Cleared
+    /// by `ArcherySceneView.onReplayDone`.
+    @State private var replayShot: Shot?
+    /// Set of Shot ids the local player has already watched as
+    /// opponent replays — prevents re-playing the same replay if
+    /// SwiftUI re-mounts the view (e.g. after a Settings sheet
+    /// dismissal).
+    @State private var replayedShotIDs: Set<UUID> = []
+
     init(initialMatch: Match) {
         self.initialMatch = initialMatch
         _match = State(initialValue: initialMatch)
@@ -58,7 +68,13 @@ struct GameView: View {
                     onImpactSFX: { [weak audio = audio] score in
                         audio?.playImpact(score: score)
                     },
-                    onArrowLanded: handleArrowLanded
+                    onArrowLanded: handleArrowLanded,
+                    replayShot: replayShot,
+                    opponentBowColorHex: match.player(at: match.currentShooter.opponent).bowColorHex,
+                    onReplayDone: {
+                        if let r = replayShot { replayedShotIDs.insert(r.id) }
+                        replayShot = nil
+                    }
                 )
                 .ignoresSafeArea()
                 .scaleEffect(slowMo ? 1.05 : 1.0)
@@ -99,6 +115,16 @@ struct GameView: View {
                         // that caused the 500ms main menu hold. Identity
                         // transition = instant appear/disappear.
                         .transition(.identity)
+                }
+
+                if let replay = replayShot {
+                    OpponentReplayBanner(
+                        opponentName: match.player(at: match.currentShooter.opponent).displayName,
+                        score: replay.score,
+                        opponentTint: Color(UIColor(hex: match.player(at: match.currentShooter.opponent).bowColorHex))
+                    )
+                    .allowsHitTesting(false)
+                    .transition(.identity)
                 }
             }
 
@@ -291,6 +317,7 @@ struct GameView: View {
     /// moment the match advances `currentShooter` to `.two`. That was the
     /// "player 2 can never take their first turn" lockup.
     private var shouldLockControls: Bool {
+        if replayShot != nil { return true }
         guard isOnlineMatch || isIMessageMatch else { return false }
         return !isLocalTurn
     }
@@ -331,6 +358,24 @@ struct GameView: View {
         displayLink?.invalidate()
         displayLink = DisplayLinkBridge { engine.tick() }
         resetNonce += 1
+
+        // Queue the opponent's previous arrow at this station for
+        // cinematic replay before the local player draws their bow.
+        // Only triggers when the opponent's last arrow was at the SAME
+        // station — i.e. the local player is the SECOND shooter at
+        // this (endIndex, arrowIndex). In the current alternating-shot
+        // rules that's always one of the two players per station; the
+        // other player's setupNextShot finds no matching shot and
+        // skips.
+        let oppSlot = match.currentShooter.opponent
+        if let candidate = match.shotsByPlayer[oppSlot]?.last,
+           candidate.endIndex == match.endIndex,
+           candidate.arrowIndex == match.arrowIndex,
+           !replayedShotIDs.contains(candidate.id) {
+            replayShot = candidate
+        } else {
+            replayShot = nil
+        }
     }
 
     private func handleStageChange(_ stage: DrawStage) {
@@ -665,6 +710,86 @@ private final class BridgeTarget: NSObject {
     private let block: () -> Void
     init(block: @escaping () -> Void) { self.block = block }
     @objc func fire() { block() }
+}
+
+// MARK: - Opponent shot replay banner
+
+/// Loud, full-width ribbon shown while the opponent's previous arrow
+/// at this station is being cinematically replayed, plus a pulsing
+/// screen border tinted with the opponent's bow colour. Unmistakable
+/// "you are watching, not shooting" cue — the user asked for the
+/// replay path to be obvious so they don't accidentally try to draw
+/// during the playback.
+struct OpponentReplayBanner: View {
+    let opponentName: String
+    let score: Int
+    let opponentTint: Color
+
+    @State private var pulse: Bool = false
+
+    private var scoreLabel: String {
+        if score == 0 { return "MISS" }
+        if score == 11 { return "X" }
+        return "\(score)"
+    }
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 0)
+                .stroke(opponentTint.opacity(pulse ? 0.85 : 0.45), lineWidth: 6)
+                .ignoresSafeArea()
+                .animation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true),
+                           value: pulse)
+
+            VStack {
+                HStack(spacing: 12) {
+                    Image(systemName: "play.rectangle.fill")
+                        .font(.system(size: 22, weight: .bold))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("REPLAY — \(opponentName.uppercased())'S LAST SHOT")
+                            .font(.system(size: 12, weight: .heavy, design: .rounded))
+                            .tracking(2)
+                            .foregroundStyle(.white)
+                        Text("Score: \(scoreLabel)")
+                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.85))
+                    }
+                    Spacer()
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+                .background(
+                    LinearGradient(
+                        colors: [opponentTint.opacity(0.95), opponentTint.opacity(0.7)],
+                        startPoint: .leading, endPoint: .trailing
+                    )
+                )
+                .foregroundStyle(.white)
+                .overlay(alignment: .bottom) {
+                    Rectangle().fill(Color.white.opacity(0.2)).frame(height: 1)
+                }
+                .padding(.top, 50)
+
+                Spacer()
+
+                HStack(spacing: 10) {
+                    Image(systemName: "eye.fill")
+                        .font(.system(size: 14, weight: .bold))
+                    Text("WATCHING — Controls locked")
+                        .font(.system(size: 13, weight: .heavy, design: .rounded))
+                        .tracking(1.5)
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 22)
+                .padding(.vertical, 10)
+                .background(Color.black.opacity(0.7))
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(opponentTint.opacity(0.8), lineWidth: 1.5))
+                .padding(.bottom, 110)
+            }
+        }
+        .onAppear { pulse = true }
+    }
 }
 
 // MARK: - Waiting-for-opponent overlay (Game Center turn-based)

@@ -95,6 +95,17 @@ final class GameCenterManager: ObservableObject {
     /// lobby) into our domain `Match`. Brand-new matches with no matchData get
     /// a fresh `Match` payload seeded into them via saveCurrentTurn so the
     /// opponent's side receives an initial state on first open.
+    ///
+    /// **Seeding rule:** both devices independently assign player1/player2
+    /// by lexically comparing the two participants' `gamePlayerID`s — the
+    /// smaller one is always player1. Without this, the slot assignment
+    /// was "whoever opened the bubble first wins player1", which both
+    /// devices could disagree on in the rare two-simultaneous-opens race.
+    /// We also refuse to seed without a real opponent `gamePlayerID` so
+    /// we never stamp the literal `"opponent"` into `match.player2.id` —
+    /// when that placeholder was carried into endTurn, participant-vs-
+    /// player2.id matching failed and Game Center credited the wrong
+    /// player with the win.
     func resolveMatch(
         _ gkMatch: GKTurnBasedMatch,
         format: MatchFormat,
@@ -105,14 +116,29 @@ final class GameCenterManager: ObservableObject {
         }
 
         // Brand-new match — seed it with a fresh `Match` and persist so the
-        // opponent receives the initial state on their next open.
-        let opponent = gkMatch.participants
-            .first(where: { $0.player?.gamePlayerID != localPlayer.id })?.player
+        // opponent receives the initial state on their next open. Require
+        // a real opponent gamePlayerID before seeding.
+        guard let oppPlayer = gkMatch.participants
+                .first(where: { $0.player?.gamePlayerID != localPlayer.id })?.player,
+              !oppPlayer.gamePlayerID.isEmpty else {
+            throw GameCenterError.notAuthenticated
+        }
         let opp = Player(
-            id: opponent?.gamePlayerID ?? "opponent",
-            displayName: opponent?.displayName ?? "Opponent"
+            id: oppPlayer.gamePlayerID,
+            displayName: oppPlayer.displayName.isEmpty ? "Opponent" : oppPlayer.displayName
         )
-        let newMatch = Match(format: format, player1: localPlayer, player2: opp)
+        // Deterministic slot assignment so both devices converge on the
+        // same player1/player2 regardless of who opens the bubble first.
+        let p1: Player
+        let p2: Player
+        if localPlayer.id <= opp.id {
+            p1 = localPlayer
+            p2 = opp
+        } else {
+            p1 = opp
+            p2 = localPlayer
+        }
+        let newMatch = Match(format: format, player1: p1, player2: p2)
         let data = try JSONEncoder().encode(newMatch)
         try await gkMatch.saveCurrentTurn(withMatch: data)
         return newMatch
@@ -125,24 +151,36 @@ final class GameCenterManager: ObservableObject {
     func endTurn(_ gkMatch: GKTurnBasedMatch, match: Match) async throws {
         let data = try JSONEncoder().encode(match)
         if match.isComplete {
-            // Set outcomes on the participants so Game Center reflects
-            // who won. The local player's participant gets `.won`/`.lost`
-            // based on the match's outcome.
+            // Decide the winning slot from `match.outcome`, then assign
+            // every participant the right outcome based on whether
+            // they're the LOCAL participant (slot known via
+            // `localPlayerSlot(matching:)`) or the remote one. This
+            // is robust against legacy bubbles where `player2.id` is
+            // the literal `"opponent"` placeholder from a pre-fix
+            // seeding race — we never directly compare participant
+            // gamePlayerID against player1.id/player2.id.
             let localId = GKLocalPlayer.local.gamePlayerID
+            let localSlot = match.localPlayerSlot(matching: localId)
+            let winningSlot: PlayerSlot?
+            switch match.outcome {
+            case .player1Won: winningSlot = .one
+            case .player2Won: winningSlot = .two
+            case .tiedAwaitingShootOff, .inProgress: winningSlot = nil
+            }
             for participant in gkMatch.participants {
                 guard let pid = participant.player?.gamePlayerID else { continue }
                 let isLocal = pid == localId
-                let isPlayer1 = pid == match.player1.id
-                let isPlayer2 = pid == match.player2.id
-                _ = isLocal
-                switch match.outcome {
-                case .player1Won:
-                    participant.matchOutcome = isPlayer1 ? .won : .lost
-                case .player2Won:
-                    participant.matchOutcome = isPlayer2 ? .won : .lost
-                case .tiedAwaitingShootOff, .inProgress:
-                    participant.matchOutcome = .tied
+                let outcome: GKTurnBasedMatch.Outcome
+                if let winningSlot {
+                    if isLocal {
+                        outcome = (localSlot == winningSlot) ? .won : .lost
+                    } else {
+                        outcome = (localSlot == winningSlot) ? .lost : .won
+                    }
+                } else {
+                    outcome = .tied
                 }
+                participant.matchOutcome = outcome
             }
             try await gkMatch.endMatchInTurn(withMatch: data)
             return

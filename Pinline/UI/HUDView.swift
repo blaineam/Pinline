@@ -53,14 +53,22 @@ private struct PlayerScoreChip: View {
     @Environment(\.horizontalSizeClass) private var hSizeClass
     private var isWide: Bool { hSizeClass == .regular }
 
+    /// Per-player bow colour, used to tint name + avatar so the user
+    /// reads "this is my chip, this is theirs" at a glance — matches
+    /// the in-flight arrow and bow visuals.
+    private var playerTint: Color {
+        Color(UIColor(hex: player.bowColorHex))
+    }
+
     var body: some View {
         VStack(spacing: isWide ? 6 : 4) {
             Image(systemName: player.avatarSymbol)
                 .font(isWide ? .title : .title3)
-                .foregroundStyle(isShooter ? .orange : .secondary)
+                .foregroundStyle(isShooter ? .orange : playerTint)
             Text(player.displayName)
                 .font((isWide ? Font.subheadline : Font.footnote).bold())
                 .lineLimit(1)
+                .foregroundStyle(isShooter ? .orange : playerTint)
             Text("\(score)")
                 .font(.system(size: isWide ? 38 : 28, weight: .black, design: .rounded))
                 .monospacedDigit()
@@ -78,7 +86,7 @@ private struct PlayerScoreChip: View {
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .overlay(
             RoundedRectangle(cornerRadius: 16)
-                .stroke(isShooter ? Color.orange : Color.clear, lineWidth: 2.5)
+                .stroke(isShooter ? Color.orange : playerTint.opacity(0.6), lineWidth: 2.5)
         )
         .shadow(color: .black.opacity(0.3), radius: 6, y: 2)
     }

@@ -20,6 +20,19 @@ struct ArcherySceneView: UIViewRepresentable {
     let onImpactSFX: ((Int) -> Void)?
     let onArrowLanded: () -> Void
 
+    /// **Opponent's previous arrow at this station, queued as a
+    /// cinematic replay.** When non-nil, the scene plays the
+    /// opponent's trajectory before the local player gets to draw. The
+    /// caller's responsibility is to set this back to nil after a
+    /// replay completes — Coordinator tracks the last-played shot id
+    /// internally so the same Shot doesn't replay twice.
+    let replayShot: Shot?
+    /// Opponent's bow colour hex — used to retint the bow rig for the
+    /// duration of the replay so the user can read "this is them, not
+    /// me" visually.
+    let opponentBowColorHex: String?
+    let onReplayDone: () -> Void
+
     func makeCoordinator() -> Coordinator {
         Coordinator(station: engine.station,
                     onImpactSFX: onImpactSFX,
@@ -102,6 +115,21 @@ struct ArcherySceneView: UIViewRepresentable {
         if !fireTrigger {
             context.coordinator.didFire = false
         }
+
+        // Opponent shot replay — kicks off when GameView assigns a
+        // `replayShot` whose id Coordinator hasn't played before. We
+        // also gate on `!didFire` so the replay can't preempt the
+        // local player's in-flight shot animation.
+        if let replay = replayShot,
+           let oppBow = opponentBowColorHex,
+           context.coordinator.replayedShotId != replay.id,
+           !context.coordinator.didFire,
+           !context.coordinator.inFollowCam {
+            context.coordinator.replayedShotId = replay.id
+            context.coordinator.replayOpponentShot(replay,
+                                                   opponentBowColorHex: oppBow,
+                                                   onDone: onReplayDone)
+        }
     }
 
     final class Coordinator {
@@ -128,6 +156,11 @@ struct ArcherySceneView: UIViewRepresentable {
         private var lastAppliedFOV: CGFloat = -1
         private var lastAppliedDrawProgress: CGFloat = -1
         private var lastAppliedBowColorHex: String = ""
+        /// ID of the most-recently played opponent replay. Compared
+        /// against `ArcherySceneView.replayShot.id` in updateUIView to
+        /// avoid re-triggering the same replay on every SwiftUI update
+        /// tick while the host's state still references it.
+        var replayedShotId: UUID?
 
         init(station: ShotStation, onImpactSFX: ((Int) -> Void)?, onArrowLanded: @escaping () -> Void) {
             self.onImpactSFX = onImpactSFX
@@ -292,6 +325,64 @@ struct ArcherySceneView: UIViewRepresentable {
             scene.loose(trajectory: traj, duration: flightDuration, followCam: followCam, onImpact: impactCallback) { [weak self] in
                 self?.inFollowCam = false
                 onLanded()
+            }
+        }
+
+        /// Cinematic playback of the opponent's previous arrow at this
+        /// station. Used at the start of the local player's turn so
+        /// they can see how their challenger played the same target —
+        /// trajectory, hit point, follow-cam — before they take their
+        /// own shot.
+        ///
+        /// The replay borrows `scene.loose` with three differences:
+        ///   1. bow colour swaps to the opponent's hex for the duration
+        ///      of the replay so the user can read it as "their shot";
+        ///   2. always followCam so the user gets the full close-up
+        ///      cinematic regardless of the replayed score;
+        ///   3. `onImpact` is nil — replay impact sounds would conflict
+        ///      with the upcoming live shot's audio and read as
+        ///      confusing.
+        ///
+        /// After the replay finishes we call `reloadNextArrow()` to
+        /// reset the bow rig back to ready, restore the active
+        /// shooter's bow colour, and the next live shot proceeds
+        /// normally.
+        func replayOpponentShot(_ shot: Shot,
+                                opponentBowColorHex: String,
+                                onDone: @escaping () -> Void) {
+            let traj = ArrowPhysics.trajectory(
+                aimOffset: shot.aimOffset,
+                chosenPinYards: shot.chosenPinYards,
+                targetDistanceMeters: shot.station.distanceMeters,
+                wind: shot.station.wind,
+                samples: 48
+            )
+            let physicalFlight = shot.station.distanceMeters / ArrowPhysics.launchSpeed
+            let flightDuration = physicalFlight * 1.8
+
+            inFollowCam = true
+            // Capture the active shooter's colour so we can restore the
+            // bow tint after the replay. We DON'T invalidate
+            // `lastAppliedBowColorHex` — that would cause the
+            // SwiftUI-driven update() to keep pushing the active colour
+            // mid-replay and clobber the opponent tint.
+            let activeBowHex = lastAppliedBowColorHex
+            scene.setBowColor(UIColor(hex: opponentBowColorHex))
+
+            scene.loose(trajectory: traj,
+                        duration: flightDuration,
+                        followCam: true,
+                        onImpact: nil) { [weak self] in
+                guard let self = self else { onDone(); return }
+                self.inFollowCam = false
+                // Restore the active shooter's bow colour before the
+                // live shot follows.
+                if !activeBowHex.isEmpty {
+                    self.scene.setBowColor(UIColor(hex: activeBowHex))
+                }
+                // Reset the bow rig so the next arrow is ready.
+                self.scene.reloadNextArrow()
+                onDone()
             }
         }
     }

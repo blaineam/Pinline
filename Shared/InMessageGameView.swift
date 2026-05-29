@@ -68,6 +68,12 @@ private struct Content: View {
     @State private var scorePopup: IMScorePopup?
     @State private var processedLandingForShot: UUID?
 
+    /// Opponent's previous arrow at this station, played as a
+    /// cinematic before the recipient takes their turn. Mirrors the
+    /// main-app `GameView` behaviour so the bubble path stays
+    /// consistent with the app path.
+    @State private var replayShot: Shot?
+
     /// SFX engine for the bubble. Reused for the lifetime of this view
     /// so the AVAudioEngine isn't rebuilt on every body diff.
     @State private var audio: InMessageAudio = InMessageAudio()
@@ -106,7 +112,10 @@ private struct Content: View {
                     onImpactSFX: { score in
                         audio.playImpact(score: score)
                     },
-                    onArrowLanded: handleArrowLanded
+                    onArrowLanded: handleArrowLanded,
+                    replayShot: replayShot,
+                    opponentBowColorHex: match.player(at: match.currentShooter.opponent).bowColorHex,
+                    onReplayDone: { replayShot = nil }
                 )
                 .ignoresSafeArea()
 
@@ -119,6 +128,8 @@ private struct Content: View {
                     sightZoomed: $sightZoomed,
                     onRelease: handleRelease
                 )
+                .allowsHitTesting(replayShot == nil)
+                .opacity(replayShot == nil ? 1 : 0)
                 .onChange(of: engine.stage) { _, newStage in
                     handleStageChange(newStage)
                 }
@@ -127,6 +138,16 @@ private struct Content: View {
                     IMScorePopupView(popup: popup)
                         .allowsHitTesting(false)
                         .transition(.identity)
+                }
+
+                if let replay = replayShot {
+                    InMessageReplayBanner(
+                        opponentName: match.player(at: match.currentShooter.opponent).displayName,
+                        score: replay.score,
+                        opponentTint: Color(UIColor(hex: match.player(at: match.currentShooter.opponent).bowColorHex))
+                    )
+                    .allowsHitTesting(false)
+                    .transition(.identity)
                 }
             }
 
@@ -176,6 +197,20 @@ private struct Content: View {
         displayLink?.invalidate()
         displayLink = InMessageDisplayLink { engine.tick() }
         resetNonce += 1
+
+        // Queue the opponent's previous arrow at this station for
+        // cinematic replay before the recipient draws their bow.
+        // Skipped in screenshot mode so capture frames stay
+        // deterministic.
+        let oppSlot = match.currentShooter.opponent
+        if IMessageScreenshotStub.current != .expandedGameplay,
+           let candidate = match.shotsByPlayer[oppSlot]?.last,
+           candidate.endIndex == match.endIndex,
+           candidate.arrowIndex == match.arrowIndex {
+            replayShot = candidate
+        } else {
+            replayShot = nil
+        }
 
         // Screenshot-mode hook: auto-trigger the draw so the App Store
         // capture script gets a deterministic "peep on bullseye"
@@ -360,6 +395,79 @@ private struct Content: View {
     private func windDirectionLabel(for wind: Wind) -> String {
         if abs(wind.lateralComponent) < 0.4 { return "CALM" }
         return wind.lateralComponent > 0 ? "RIGHT" : "LEFT"
+    }
+}
+
+// MARK: - Opponent replay banner
+
+/// In-bubble equivalent of the main app's `OpponentReplayBanner`.
+/// Loud, opponent-tinted, with a pulsing screen border so the
+/// recipient reads the cinematic as "their shot, not mine".
+private struct InMessageReplayBanner: View {
+    let opponentName: String
+    let score: Int
+    let opponentTint: Color
+
+    @State private var pulse: Bool = false
+
+    private var scoreLabel: String {
+        if score == 0 { return "MISS" }
+        if score == 11 { return "X" }
+        return "\(score)"
+    }
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 0)
+                .stroke(opponentTint.opacity(pulse ? 0.85 : 0.45), lineWidth: 5)
+                .ignoresSafeArea()
+                .animation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true),
+                           value: pulse)
+
+            VStack {
+                HStack(spacing: 10) {
+                    Image(systemName: "play.rectangle.fill")
+                        .font(.system(size: 18, weight: .bold))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("REPLAY — \(opponentName.uppercased())'S LAST SHOT")
+                            .font(.system(size: 11, weight: .heavy, design: .rounded))
+                            .tracking(1.5)
+                        Text("Score: \(scoreLabel)")
+                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.9))
+                    }
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(
+                    LinearGradient(
+                        colors: [opponentTint.opacity(0.95), opponentTint.opacity(0.7)],
+                        startPoint: .leading, endPoint: .trailing
+                    )
+                )
+                .foregroundStyle(.white)
+                .padding(.top, 36)
+
+                Spacer()
+
+                HStack(spacing: 8) {
+                    Image(systemName: "eye.fill")
+                        .font(.system(size: 12, weight: .bold))
+                    Text("WATCHING")
+                        .font(.system(size: 11, weight: .heavy, design: .rounded))
+                        .tracking(1.5)
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(Color.black.opacity(0.7))
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(opponentTint.opacity(0.8), lineWidth: 1.2))
+                .padding(.bottom, 90)
+            }
+        }
+        .onAppear { pulse = true }
     }
 }
 
