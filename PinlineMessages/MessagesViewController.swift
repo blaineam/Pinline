@@ -30,18 +30,46 @@ final class MessagesViewController: MSMessagesAppViewController {
 
     // While true, we refuse to compact — see willTransition(to:).
     private var isPlayingTurn = false
+    /// Set to true the moment the local user finishes a turn + we send
+    /// the bubble. Forces presentLandingUI() to render the "Waiting for
+    /// opponent" block even though `activeConversation.selectedMessage`
+    /// hasn't been updated to the message we just inserted (iMessage
+    /// doesn't auto-select inserted messages, so reading sender id off
+    /// `selectedMessage` would return stale data and incorrectly show
+    /// the "Take my turn" CTA right after sending).
+    ///
+    /// Cleared by didReceive when the opponent's next bubble arrives, so
+    /// a user who leaves the drawer open after their turn auto-flips
+    /// back to "Take my turn" the moment the opponent replies.
+    private var didJustSendTurn = false
     private var landingHostingController: UIViewController?
     private var gameHostingController: UIViewController?
 
     override func willBecomeActive(with conversation: MSConversation) {
         super.willBecomeActive(with: conversation)
+        // Screenshot mode: short-circuit to a deterministic pre-baked state
+        // so the App Store capture script doesn't have to drive a real
+        // match. Falls through to the production path when the UserDefault
+        // isn't set, so production runs are untouched.
+        if applyScreenshotStubIfNeeded(in: conversation) { return }
         decodeMatchIfNeeded(from: conversation.selectedMessage)
-        presentLandingUI()
+        presentLandingUI(triggerMessage: conversation.selectedMessage)
     }
 
     override func didReceive(_ message: MSMessage, conversation: MSConversation) {
         decodeMatchIfNeeded(from: message)
-        presentLandingUI()
+        // A fresh bubble arrived. If the user had been sitting on the
+        // "Waiting for opponent" landing after just sending their turn,
+        // clear the just-sent flag so the landing flips to "Take my
+        // turn" automatically. We deliberately do NOT disturb an
+        // in-flight turn — the OS shouldn't deliver a new bubble while
+        // we're shooting (the opponent can't have moved without our
+        // bubble having landed first), but if it does we'd rather let
+        // the player finish their arrow than yank the UI away.
+        didJustSendTurn = false
+        if !isPlayingTurn {
+            presentLandingUI(triggerMessage: message)
+        }
     }
 
     /// iMessage tries to compact the extension when the user pulls down
@@ -61,34 +89,80 @@ final class MessagesViewController: MSMessagesAppViewController {
 
     // MARK: - Presentation
 
-    private func presentLandingUI() {
+    /// Build the landing UI.
+    ///
+    /// `triggerMessage` is the MSMessage whose sender identity we should
+    /// use to drive the "Waiting for opponent" vs "Take my turn"
+    /// branching. Defaults to `activeConversation.selectedMessage`,
+    /// but callers like `didReceive` should pass the freshly-arrived
+    /// message because iMessage doesn't auto-select inserted messages
+    /// and `selectedMessage` lags behind real state.
+    ///
+    /// The `didJustSendTurn` flag short-circuits this and forces the
+    /// waiting state — set the moment we send a bubble back so the user
+    /// sees "Waiting for Challenger" without depending on the conversation
+    /// catching up.
+    private func presentLandingUI(triggerMessage: MSMessage? = nil) {
         tearDownChildren()
         // Pull a pending outgoing turn if the host app finished one (still
         // supported as a legacy bridge — most players will play in the
         // bubble now and never trigger this).
         let pending = IMessageMatchBridge.loadPendingTurn()
-        // Detect whether the LOCAL participant is the one who sent the
-        // currently-selected bubble. When that's true, the play has
-        // already passed to the opponent — we show "Waiting…" instead
-        // of "Take my turn" so the local user can't re-play their own
-        // submitted turn. This is the structural pass-of-play guard
-        // Wise Flyer-style messages games rely on.
         let localIsSender: Bool = {
+            if didJustSendTurn { return true }
+            let msg = triggerMessage ?? activeConversation?.selectedMessage
             guard let conversation = activeConversation,
-                  let selected = conversation.selectedMessage,
-                  let sender = selected.senderParticipantIdentifier as UUID?
+                  let msg,
+                  let sender = msg.senderParticipantIdentifier as UUID?
             else { return false }
             return sender == conversation.localParticipantIdentifier
         }()
         let vc = MessagesLandingViewController(
             match: currentMatch,
             pendingTurn: pending,
-            localIsBubbleSender: localIsSender
+            localIsBubbleSender: localIsSender,
+            viewerSlot: viewerSlot(in: currentMatch ?? pending)
         ) { [weak self] action in
             self?.handle(action: action)
         }
         embedChild(vc)
         landingHostingController = vc
+    }
+
+    /// Which slot the LOCAL viewer occupies in a given match.
+    ///
+    /// Resolution order:
+    ///   1. **`iMessageOriginatorId`** — the canonical iMessage signal.
+    ///      Present on every match created by an iMessage extension that
+    ///      ships this field. Originator's UUID matches local → `.one`;
+    ///      doesn't match → `.two`. Reliable for both ends.
+    ///   2. **`localPlayerSlot(matching:)`** — covers older builds where
+    ///      we stamped player1.id with the iMessage participant UUID
+    ///      but didn't yet have the dedicated field. Still works for
+    ///      the sender on their own device because their UUID matches
+    ///      player1.id.
+    ///   3. **nil** — legacy matches with neither marker. Caller falls
+    ///      back to the message-sender heuristic
+    ///      (`!localIsBubbleSender`), which is correct for distinct-
+    ///      Apple-ID conversations.
+    ///
+    /// The earlier "any UUID-looking player1.id ⇒ slot .two" fallback
+    /// was wrong: it misclassified the sender of a legacy bubble as
+    /// .two, which then let `isMyTurn = (slot == currentShooter)`
+    /// evaluate true right after they shot (their slot is .two and
+    /// currentShooter just advanced to .two for the OPPONENT). The CTA
+    /// stayed visible and the sender could replay their own bubble.
+    private func viewerSlot(in match: Match?) -> PlayerSlot? {
+        guard let match,
+              let localId = activeConversation?.localParticipantIdentifier.uuidString
+        else { return nil }
+        if let originator = match.iMessageOriginatorId {
+            return originator == localId ? .one : .two
+        }
+        if let slot = match.localPlayerSlot(matching: localId) {
+            return slot
+        }
+        return nil
     }
 
     private func presentGameUI(for match: Match) {
@@ -144,21 +218,33 @@ final class MessagesViewController: MSMessagesAppViewController {
     private func handle(action: MessagesLandingViewController.Action) {
         switch action {
         case .createMatch(let format, let targetMode):
-            let me  = Player(id: UUID().uuidString, displayName: "You",
+            // Stamp BOTH player1.id and Match.iMessageOriginatorId with
+            // the sender's iMessage participant UUID. iMessageOriginatorId
+            // is the canonical "who started this" marker — viewerSlot()
+            // uses it as the primary signal. player1.id is also stamped
+            // so localPlayerSlot(matching:) keeps working on the sender
+            // side via the same match.id comparison path that Game Center
+            // matches use.
+            let myId = activeConversation?.localParticipantIdentifier.uuidString
+                ?? UUID().uuidString
+            let me  = Player(id: myId, displayName: "You",
                              bowColorHex: "C03030")
             let opp = Player(id: UUID().uuidString, displayName: "Challenger",
                              bowColorHex: "2E63C8")
             let match = Match(format: format, player1: me, player2: opp,
-                              targetMode: targetMode)
+                              targetMode: targetMode,
+                              iMessageOriginatorId: myId)
             // Seed the "highest progress" record so the brand-new bubble's
             // 0-shots state isn't treated as a regression next time we see it.
             IMessageMatchBridge.recordMatchProgress(match)
-            let caption: String
-            switch targetMode {
-            case .olympic:     caption = "New Pinline match — \(format.displayName) · Olympic"
-            case .animalsOnly: caption = "New Pinline match — \(format.displayName) · 3D Animals"
-            }
-            sendMatch(match, caption: caption)
+            // The sender plays their first arrow BEFORE the bubble is
+            // sent — mirrors the recipient's "tap-then-shoot-then-send"
+            // flow and means the very first bubble in the conversation
+            // already shows a score + "Challenger's shot" caption. Much
+            // less confusing than firing an empty 0–0 bubble into the
+            // thread and asking the opponent to start.
+            requestPresentationStyle(.expanded)
+            presentGameUI(for: match)
 
         case .openApp:
             // Now the in-bubble game is the primary play path. The OpenApp
@@ -178,6 +264,22 @@ final class MessagesViewController: MSMessagesAppViewController {
             // bubble and re-opened an older one), the resolver returns the
             // stored newest snapshot instead of the incoming stale payload.
             let resolved = IMessageMatchBridge.resolveIncomingMatch(match)
+            // Pass-of-play guard. The CTA in MessagesLandingView is
+            // already gated to only appear when isMyTurn is true, but
+            // belt-and-suspenders: refuse to enter the game if our
+            // resolved slot doesn't match the match's current shooter.
+            // Protects against stale UI state (drawer re-opened while
+            // showing an older bubble's CTA) and against any future
+            // path that might surface the action without the view-side
+            // check.
+            if let slot = viewerSlot(in: resolved),
+               slot != resolved.currentShooter {
+                // Not our turn — drop back to the landing UI showing
+                // the "Waiting for Challenger" state.
+                currentMatch = resolved
+                presentLandingUI()
+                return
+            }
             // Expand to the in-bubble game.
             requestPresentationStyle(.expanded)
             presentGameUI(for: resolved)
@@ -212,35 +314,57 @@ final class MessagesViewController: MSMessagesAppViewController {
         // the older bubble is detected as a regression.
         IMessageMatchBridge.recordMatchProgress(match)
         isPlayingTurn = false
-
-        // Compose the new bubble with the updated payload + caption that
-        // accurately reflects the new state (turn / game-over / shoot-off).
-        sendMatch(match, caption: smartCaption(for: match))
-        // Update local state to the new match so if the user pops back
-        // into the landing UI immediately, they see the new score.
+        // Update local state to the new match so the landing card
+        // immediately reflects the new score.
         currentMatch = match
-        // Drop back to compact. iMessage will end up showing the new
-        // bubble in the conversation.
+        // Forces the landing UI to render the "Waiting for Challenger"
+        // block regardless of what activeConversation.selectedMessage
+        // looks like. Cleared on the next incoming bubble in didReceive.
+        didJustSendTurn = true
+
+        // Tear down the game UI and show the landing right away — the
+        // post-shot screen the user sees should be the score card, not
+        // a leftover SceneKit scene.
+        presentLandingUI()
+
+        // Hand the bubble to iMessage. The compact-request is fired
+        // ASYNC + ALSO from the insert completion handler — whichever
+        // arrives first wins. We can't lean only on the completion
+        // because iMessage (especially in the simulator) sometimes
+        // delays it for many seconds — that delay was the ~10 s
+        // "Waiting for Challenger" stall before the drawer would
+        // finally collapse. The async path collapses the drawer
+        // immediately, and if iMessage rejects the early request the
+        // completion path still wins later.
+        sendMatch(match, caption: smartCaption(for: match)) { [weak self] _ in
+            DispatchQueue.main.async {
+                self?.requestPresentationStyle(.compact)
+            }
+        }
         DispatchQueue.main.async { [weak self] in
             self?.requestPresentationStyle(.compact)
-            self?.presentLandingUI()
         }
     }
 
     /// Compose a bubble summary line that matches the match's current
     /// state. Wise Flyer-style: bubbles read differently depending on
     /// whether play is mid-match or the game is over.
+    ///
+    /// Captions are seen by BOTH participants of the conversation, so
+    /// the language is deliberately neutral — no "You won" / "Your
+    /// turn", which would read backwards on the opposite end. Instead
+    /// we use score-only summaries that both sides can interpret with
+    /// the in-drawer landing UI doing the perspective flip.
     private func smartCaption(for match: Match) -> String {
+        let s1 = match.score(for: .one)
+        let s2 = match.score(for: .two)
         switch match.outcome {
-        case .player1Won:
-            return "Game over — \(match.player1.displayName) won \(match.score(for: .one)) – \(match.score(for: .two))"
-        case .player2Won:
-            return "Game over — \(match.player2.displayName) won \(match.score(for: .two)) – \(match.score(for: .one))"
+        case .player1Won, .player2Won:
+            return "Pinline · Final \(max(s1, s2)) – \(min(s1, s2))"
         case .tiedAwaitingShootOff:
-            return "Sudden death — tied at \(match.score(for: .one))"
+            return "Pinline · Sudden death (tied at \(s1))"
         case .inProgress:
-            let nextShooter = match.player(at: match.currentShooter).displayName
-            return "Pinline turn — \(nextShooter)'s shot"
+            return "Pinline · End \(match.endIndex + 1)/\(match.format.endsCount) · \(s1) – \(s2)"
         }
     }
 
@@ -248,6 +372,9 @@ final class MessagesViewController: MSMessagesAppViewController {
         // User tapped the X in the in-bubble game. Drop the playing flag
         // first so willTransition(to: .compact) doesn't bounce us back.
         isPlayingTurn = false
+        // Cancelling drops us back to whatever the conversation actually
+        // looked like before we expanded — no just-sent forcing.
+        didJustSendTurn = false
         DispatchQueue.main.async { [weak self] in
             self?.requestPresentationStyle(.compact)
             self?.presentLandingUI()
@@ -256,8 +383,12 @@ final class MessagesViewController: MSMessagesAppViewController {
 
     // MARK: - Bubble compose / send
 
-    private func sendMatch(_ match: Match, caption: String) {
-        guard let conversation = activeConversation else { return }
+    private func sendMatch(_ match: Match, caption: String,
+                           completion: ((Error?) -> Void)? = nil) {
+        guard let conversation = activeConversation else {
+            completion?(nil)
+            return
+        }
         let message = MSMessage(session: conversation.selectedMessage?.session ?? MSSession())
         message.summaryText = caption
 
@@ -268,29 +399,35 @@ final class MessagesViewController: MSMessagesAppViewController {
         let layout = MSMessageTemplateLayout()
         layout.image = MessageImageBuilder.image(for: match)
 
+        // Bubble layout captions are SHARED across both ends of the
+        // conversation — there's no way to render them per-viewer.
+        // Keep them neutral (winning score on the left, no "You" / your
+        // opponent's name) so the same bubble reads correctly from both
+        // perspectives. The in-drawer landing UI is where we do the
+        // perspective flip.
+        let s1 = match.score(for: .one)
+        let s2 = match.score(for: .two)
         if match.isComplete {
-            // Game-over bubble: prominent "MATCH COMPLETE" + winner name.
-            // No "end X/Y" trailing because the match is done.
             layout.caption = "🏆 Pinline · \(match.format.displayName)"
             switch match.outcome {
-            case .player1Won:
-                layout.subcaption = "\(match.player1.displayName) wins \(match.score(for: .one)) – \(match.score(for: .two)) \(match.player2.displayName)"
-            case .player2Won:
-                layout.subcaption = "\(match.player2.displayName) wins \(match.score(for: .two)) – \(match.score(for: .one)) \(match.player1.displayName)"
+            case .player1Won, .player2Won:
+                layout.subcaption = "Final · \(max(s1, s2)) – \(min(s1, s2))"
             case .tiedAwaitingShootOff:
-                layout.subcaption = "Sudden death · tied at \(match.score(for: .one))"
+                layout.subcaption = "Sudden death · tied at \(s1)"
             case .inProgress:
                 layout.subcaption = ""
             }
             layout.trailingCaption = "Final"
         } else {
             layout.caption = "Pinline · \(match.format.displayName)"
-            layout.subcaption = "\(match.player1.displayName) \(match.score(for: .one)) — \(match.score(for: .two)) \(match.player2.displayName)"
+            layout.subcaption = "\(s1) — \(s2)"
             layout.trailingCaption = "End \(match.endIndex + 1)/\(match.format.endsCount)"
         }
         message.layout = layout
 
-        conversation.insert(message) { _ in }
+        conversation.insert(message) { error in
+            completion?(error)
+        }
     }
 
     // MARK: - Serialization
@@ -301,12 +438,8 @@ final class MessagesViewController: MSMessagesAppViewController {
             let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
             let item = components.queryItems?.first(where: { $0.name == payloadKey }),
             let encoded = item.value,
-            let data = Data(base64Encoded: encoded)
+            let raw = MatchPayloadCodec.decode(encoded)
         else {
-            currentMatch = nil
-            return
-        }
-        guard let raw = try? JSONDecoder().decode(Match.self, from: data) else {
             currentMatch = nil
             return
         }
@@ -317,6 +450,78 @@ final class MessagesViewController: MSMessagesAppViewController {
     }
 
     private func encodeMatchToBase64(_ match: Match) -> String {
-        (try? JSONEncoder().encode(match).base64EncodedString()) ?? ""
+        MatchPayloadCodec.encode(match)
+    }
+
+    // MARK: - Screenshot stub
+
+    /// Apply the screenshot-mode stub if `pinlineIMessageScreenshotMode`
+    /// is set in the extension's UserDefaults. Returns `true` when a stub
+    /// was applied (caller should skip the normal landing-UI path).
+    ///
+    /// See `IMessageScreenshotStub` for the full set of supported modes
+    /// and how the capture script wires them up.
+    private func applyScreenshotStubIfNeeded(in conversation: MSConversation) -> Bool {
+        guard let mode = IMessageScreenshotStub.current else { return false }
+        switch mode {
+        case .landingTakeTurn:
+            // Frame 2 — landing UI with synthetic in-progress match so
+            // "Take my turn" is the visible CTA.
+            currentMatch = IMessageScreenshotStub.syntheticInProgressMatch()
+            presentLandingUI()
+            return true
+
+        case .expandedGameplay:
+            // Frame 3 — open the in-bubble SceneKit game directly. The
+            // InMessageGameView reads the same screenshot mode and auto-
+            // triggers a draw so the sight + target are visible.
+            requestPresentationStyle(.expanded)
+            presentGameUI(for: IMessageScreenshotStub.syntheticInProgressMatch())
+            return true
+
+        case .inProgressBubble:
+            // Frame 1 — drop a synthetic in-progress bubble into the
+            // thread + collapse so the bubble is visible in the
+            // conversation chrome. We ALSO present the landing UI so
+            // the drawer isn't blank while iMessage processes the
+            // compact transition — looked broken otherwise. Coordinate
+            // the compact request through the insert completion so
+            // iMessage finishes accepting the message before we ask it
+            // to drop the drawer.
+            let inProgress = IMessageScreenshotStub.syntheticInProgressMatch()
+            currentMatch = inProgress
+            didJustSendTurn = true
+            presentLandingUI()
+            sendMatch(inProgress,
+                      caption: "Pinline turn — Challenger's shot") { [weak self] error in
+                if let error {
+                    print("[PINLINE] stub inProgressBubble insert failed: \(error)")
+                }
+                DispatchQueue.main.async {
+                    self?.requestPresentationStyle(.compact)
+                }
+            }
+            return true
+
+        case .gameOverBubble:
+            // Frame 4 — drop a synthetic 🏆 game-over bubble into the
+            // thread + collapse. sendMatch() reads match.isComplete and
+            // builds the "MATCH COMPLETE" template layout automatically.
+            // Landing UI is presented for the same "drawer isn't blank"
+            // reason as inProgressBubble.
+            let done = IMessageScreenshotStub.syntheticGameOverMatch()
+            currentMatch = done
+            didJustSendTurn = true
+            presentLandingUI()
+            sendMatch(done, caption: "Game over — You won \(done.score(for: .one)) – \(done.score(for: .two))") { [weak self] error in
+                if let error {
+                    print("[PINLINE] stub gameOverBubble insert failed: \(error)")
+                }
+                DispatchQueue.main.async {
+                    self?.requestPresentationStyle(.compact)
+                }
+            }
+            return true
+        }
     }
 }

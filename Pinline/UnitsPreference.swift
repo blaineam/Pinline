@@ -2,7 +2,10 @@ import Foundation
 import SwiftUI
 
 /// Imperial vs metric — chosen once in Settings, used everywhere distance is shown.
-/// Pin yardages (20/30/40/50) are intrinsically imperial, so imperial is the default.
+/// The first-launch default tracks the user's system locale (so a US user
+/// gets yards, a German user gets metres) and persists once they pick in
+/// Settings. Pin yardages (20/30/40/50) are intrinsically imperial, but
+/// metric users get the metres conversion for display.
 enum DistanceUnits: String, CaseIterable, Identifiable {
     case imperial   // yards
     case metric     // metres
@@ -10,6 +13,16 @@ enum DistanceUnits: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var displayName: String { self == .imperial ? "Imperial (yd)" : "Metric (m)" }
     var unitLabel: String { self == .imperial ? "yd" : "m" }
+
+    /// First-launch default derived from the system locale's
+    /// `measurementSystem` (iOS 16+). US and UK locales report `.us` /
+    /// `.uk` and read as imperial; everything else reads as metric.
+    static var localeDefault: DistanceUnits {
+        switch Locale.current.measurementSystem {
+        case .us, .uk: return .imperial
+        default:       return .metric
+        }
+    }
 }
 
 @MainActor
@@ -21,8 +34,15 @@ final class UnitsPreference: ObservableObject {
     }
 
     init() {
-        let raw = UserDefaults.standard.string(forKey: Self.key) ?? DistanceUnits.imperial.rawValue
-        self.units = DistanceUnits(rawValue: raw) ?? .imperial
+        // Locale-based first-launch default — overridden once the user
+        // saves a choice in Settings (the raw string lands in
+        // UserDefaults and wins on every subsequent launch).
+        if let raw = UserDefaults.standard.string(forKey: Self.key),
+           let stored = DistanceUnits(rawValue: raw) {
+            self.units = stored
+        } else {
+            self.units = DistanceUnits.localeDefault
+        }
     }
 
     /// Convert a distance in meters to the chosen unit + format with the right label.

@@ -147,7 +147,12 @@ enum MessageImageBuilder {
         cg.setFillColor(UIColor.black.withAlphaComponent(0.25).cgColor)
         cg.fill(stripRect)
 
-        // P1 vs P2 score.
+        // Score-only readout. We deliberately DON'T draw player display
+        // names ("You" / "Challenger") here — the bubble image is shared
+        // across both ends of the conversation and there's no way to
+        // render it per-viewer, so any name would read backwards on one
+        // side. The in-drawer landing UI is where each viewer sees their
+        // own perspective.
         let p1Score = match.score(for: .one)
         let p2Score = match.score(for: .two)
         let leading = p1Score >= p2Score
@@ -158,10 +163,6 @@ enum MessageImageBuilder {
             ? UIColor(red: 0.78, green: 0.95, blue: 0.20, alpha: 1)
             : UIColor.white
 
-        let nameAttrs: [NSAttributedString.Key: Any] = [
-            .font: UIFont.systemFont(ofSize: 13, weight: .bold),
-            .foregroundColor: UIColor.white.withAlphaComponent(0.75)
-        ]
         let scoreFont = UIFont.systemFont(ofSize: 44, weight: .black)
         let scoreAttrs1: [NSAttributedString.Key: Any] = [
             .font: scoreFont, .foregroundColor: p1Color
@@ -174,23 +175,16 @@ enum MessageImageBuilder {
             .foregroundColor: UIColor.white.withAlphaComponent(0.55)
         ]
 
-        let baseY: CGFloat = size.height - 110
-        let p1NameX: CGFloat = 24
-        let vsX: CGFloat     = size.width / 2 - 14
-        let p2NameX: CGFloat = size.width - 24 - (match.player2.displayName as NSString)
-            .size(withAttributes: nameAttrs).width
-
-        match.player1.displayName.draw(at: CGPoint(x: p1NameX, y: baseY),
-                                       withAttributes: nameAttrs)
-        match.player2.displayName.draw(at: CGPoint(x: p2NameX, y: baseY),
-                                       withAttributes: nameAttrs)
-        "\(p1Score)".draw(at: CGPoint(x: p1NameX, y: baseY + 18),
-                          withAttributes: scoreAttrs1)
-        "vs".draw(at: CGPoint(x: vsX, y: baseY + 36), withAttributes: vsAttrs)
-
+        let baseY: CGFloat = size.height - 92
+        let p1ScoreX: CGFloat = 28
+        let vsX: CGFloat = size.width / 2 - 14
         let p2ScoreStr = "\(p2Score)"
         let p2ScoreWidth = (p2ScoreStr as NSString).size(withAttributes: scoreAttrs2).width
-        p2ScoreStr.draw(at: CGPoint(x: size.width - 24 - p2ScoreWidth, y: baseY + 18),
+
+        "\(p1Score)".draw(at: CGPoint(x: p1ScoreX, y: baseY),
+                          withAttributes: scoreAttrs1)
+        "vs".draw(at: CGPoint(x: vsX, y: baseY + 18), withAttributes: vsAttrs)
+        p2ScoreStr.draw(at: CGPoint(x: size.width - 28 - p2ScoreWidth, y: baseY),
                         withAttributes: scoreAttrs2)
 
         // End info + prompt — small caption beneath the scores.

@@ -169,6 +169,19 @@ private struct Content: View {
         displayLink?.invalidate()
         displayLink = InMessageDisplayLink { engine.tick() }
         resetNonce += 1
+
+        // Screenshot-mode hook: auto-trigger the draw so the App Store
+        // capture script gets a deterministic "peep on bullseye"
+        // composition without having to simulate a touch. The engine
+        // ticks to .fullDraw in ~0.3s and holds there until
+        // holdToOverdraw (~6s) — plenty of buffer for the capture
+        // window. Aim stays at zero so the pin sits on the bullseye.
+        if IMessageScreenshotStub.current == .expandedGameplay {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                engine.aimAdjustTarget = .zero
+                engine.beginDraw()
+            }
+        }
     }
 
     private func teardown() {
@@ -237,10 +250,11 @@ private struct Content: View {
         DispatchQueue.main.async {
             scorePopup = IMScorePopup(score: popupScore, isMax: popupScore >= 10)
         }
-        // Give the popup ~0.9 s to read, then hand the updated match
-        // back to the extension shell so it can compose + send the
-        // bubble.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+        // Give the popup ~0.4 s to read (snappy — long enough to register
+        // the score, short enough that the bubble + drawer collapse feel
+        // immediate). The earlier 0.9 s value made the post-shot pause
+        // feel like the extension was hung.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             onTurnComplete(advanced)
         }
     }
@@ -249,12 +263,30 @@ private struct Content: View {
 
     private func miniHUD(engine: ShotEngine) -> some View {
         let station = engine.station
+        // Locale-based units. The iMessage extension doesn't have its
+        // own Settings sheet, so we follow the system locale here too —
+        // a US sim/device shows yards + mph, everywhere else shows
+        // metres + m/s. Matches the main app's first-launch default
+        // and keeps the in-bubble HUD consistent with what the player
+        // expects from the rest of the system.
+        let imperial = InMessageUnits.useImperial
+        let distanceText: String = {
+            if imperial {
+                let yards = Int((station.distanceMeters / 0.9144).rounded())
+                return "\(yards) yd"
+            }
+            return "\(Int(station.distanceMeters.rounded())) m"
+        }()
+        let windSpeed = abs(station.wind.lateralComponent)
+        let windText: String = imperial
+            ? String(format: "%.1f mph", windSpeed * 2.2369362921)
+            : String(format: "%.1f m/s", windSpeed)
         return VStack {
             // Top chip — distance + target type
             HStack {
                 infoChip(
                     icon: "scope",
-                    title: "\(Int(station.distanceMeters.rounded())) m",
+                    title: distanceText,
                     subtitle: station.target.displayName
                 )
                 Spacer()
@@ -278,7 +310,7 @@ private struct Content: View {
                 Spacer()
                 infoChip(
                     icon: arrowIcon(for: station.wind),
-                    title: String(format: "%.1f m/s", abs(station.wind.lateralComponent)),
+                    title: windText,
                     subtitle: windDirectionLabel(for: station.wind)
                 )
             }
@@ -424,6 +456,31 @@ private final class BridgeTarget: NSObject {
     private let block: () -> Void
     init(block: @escaping () -> Void) { self.block = block }
     @objc func fire() { block() }
+}
+
+// MARK: - Lightweight units
+
+/// Locale-driven imperial-vs-metric decision for the in-bubble HUD.
+///
+/// The iMessage extension doesn't ship the main app's `UnitsPreference`
+/// (it's @MainActor + ObservableObject + SwiftUI-bound — too heavy for
+/// the extension target) and it can't share the user's Settings choice
+/// without App Group entitlement, which we don't ship right now. The
+/// system locale's `measurementSystem` is consistent across both
+/// processes on the same device, so checking it from the extension
+/// matches the main app's first-launch behaviour: a US user sees yards
+/// + mph in the in-bubble HUD; everywhere else sees metres + m/s.
+///
+/// When App Group is eventually re-enabled this should switch to
+/// reading the shared `pinline.distanceUnits` key so the user's
+/// override carries into the iMessage HUD too.
+private enum InMessageUnits {
+    static var useImperial: Bool {
+        switch Locale.current.measurementSystem {
+        case .us, .uk: return true
+        default:       return false
+        }
+    }
 }
 
 // MARK: - Lightweight haptics

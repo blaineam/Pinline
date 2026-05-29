@@ -49,12 +49,22 @@ final class MessagesLandingViewController: UIViewController {
     /// the landing view shows a "Send your turn" CTA instead of the
     /// default match-in-progress or new-match UI.
     private let pendingTurn: Match?
+    /// Which slot the local viewer occupies (.one if they started the
+    /// match, .two if they're responding to a challenge). Drives label
+    /// remapping so each player sees themselves as "You" on the left
+    /// and the opponent as "Challenger" on the right regardless of
+    /// which raw slot they sit in. Nil for pass-and-play-style matches
+    /// or before iMessage hands us a participant id — we fall back to
+    /// the baked player.displayName values in that case.
+    private let viewerSlot: PlayerSlot?
     private let handler: (Action) -> Void
 
     init(match: Match?, pendingTurn: Match? = nil, localIsBubbleSender: Bool = false,
+         viewerSlot: PlayerSlot? = nil,
          handler: @escaping (Action) -> Void) {
         self.match = match
         self.pendingTurn = pendingTurn
+        self.viewerSlot = viewerSlot
         self.handler = handler
         super.init(nibName: nil, bundle: nil)
         self.localIsBubbleSender = localIsBubbleSender
@@ -71,6 +81,7 @@ final class MessagesLandingViewController: UIViewController {
             match: match,
             pendingTurn: pendingTurn,
             localIsBubbleSender: localIsBubbleSender,
+            viewerSlot: viewerSlot,
             onAction: { [weak self] in self?.handler($0) }
         ))
         host.view.backgroundColor = .clear
@@ -91,6 +102,12 @@ private struct MessagesLandingView: View {
     let match: Match?
     let pendingTurn: Match?
     let localIsBubbleSender: Bool
+    /// Which slot the local viewer occupies (see
+    /// `MessagesLandingViewController.viewerSlot`). When non-nil, the
+    /// rendering layer remaps so the local viewer always reads as "You"
+    /// and the opponent as "Challenger" — both ends of the conversation
+    /// see themselves on the left side of the score row.
+    let viewerSlot: PlayerSlot?
     let onAction: (MessagesLandingViewController.Action) -> Void
 
     @State private var format: MatchFormat = .classic
@@ -224,33 +241,47 @@ private struct MessagesLandingView: View {
     // MARK: - Match-in-progress block
 
     private func matchInProgressBlock(_ match: Match) -> some View {
-        VStack(spacing: 10) {
+        let local = localScorePair(in: match)
+        return VStack(spacing: 10) {
             Text("MATCH IN PROGRESS")
                 .font(.system(size: 11, weight: .heavy, design: .rounded))
                 .tracking(3)
                 .foregroundStyle(.white.opacity(0.7))
 
             HStack(spacing: 18) {
-                ScoreCell(name: match.player1.displayName,
-                          score: match.score(for: .one),
-                          isLeading: match.score(for: .one) >= match.score(for: .two))
+                ScoreCell(name: local.localName,
+                          score: local.localScore,
+                          isLeading: local.localScore >= local.opponentScore)
                 Text("vs")
                     .font(.system(size: 14, weight: .heavy, design: .rounded))
                     .foregroundStyle(.white.opacity(0.55))
-                ScoreCell(name: match.player2.displayName,
-                          score: match.score(for: .two),
-                          isLeading: match.score(for: .two) >  match.score(for: .one))
+                ScoreCell(name: local.opponentName,
+                          score: local.opponentScore,
+                          isLeading: local.opponentScore > local.localScore)
             }
 
             Text("End \(match.endIndex + 1)/\(match.format.endsCount) • \(match.format.displayName)")
                 .font(.caption2)
                 .foregroundStyle(.white.opacity(0.6))
 
-            if localIsBubbleSender {
-                // The local user is the one who SENT this bubble. The
-                // turn has passed back to the opponent — show a clear
-                // "waiting" affordance and don't let the local user
-                // replay from their own bubble.
+            // Pass-of-play gate. When we know the viewer's slot we can
+            // make a structurally correct decision: it's the local
+            // user's turn iff THEIR slot is the currentShooter. That
+            // works even when the iMessage sender/local participant
+            // UUIDs lie (which they do across same-Apple-ID devices,
+            // and during self-tests where the sender == local).
+            //
+            // For legacy matches without a stamped originator we fall
+            // back to the older "did the local user send the most
+            // recent bubble" heuristic.
+            let isMyTurn: Bool = {
+                if let slot = viewerSlot { return slot == match.currentShooter }
+                return !localIsBubbleSender
+            }()
+            if !isMyTurn {
+                // The turn has passed back to the opponent — show a
+                // clear "waiting" affordance and don't let the local
+                // user replay from their own bubble.
                 HStack(spacing: 8) {
                     Image(systemName: "hourglass")
                         .font(.system(size: 14, weight: .bold))
@@ -292,7 +323,36 @@ private struct MessagesLandingView: View {
     /// Name of the player whose turn is next. Used only for the
     /// "Waiting for X" label in the sender-side wait state.
     private func opponentName(for match: Match) -> String {
-        match.player(at: match.currentShooter).displayName
+        // From the local viewer's perspective the opponent is always
+        // "Challenger" unless they're in the wrong slot (no viewerSlot)
+        // in which case fall back to whoever is the next shooter.
+        if viewerSlot != nil { return "Challenger" }
+        return match.player(at: match.currentShooter).displayName
+    }
+
+    /// Bundle of localised labels + scores ready for the landing card,
+    /// flipped so the local viewer always reads as "You" on the left
+    /// and the opponent as "Challenger" on the right. Falls back to the
+    /// baked player.displayName values when `viewerSlot` is nil (the
+    /// brief window before iMessage hands us a participant id, or
+    /// non-iMessage payloads).
+    private func localScorePair(in match: Match)
+        -> (localName: String, localScore: Int,
+            opponentName: String, opponentScore: Int) {
+        if let slot = viewerSlot {
+            return (
+                localName: "You",
+                localScore: match.score(for: slot),
+                opponentName: "Challenger",
+                opponentScore: match.score(for: slot.opponent)
+            )
+        }
+        return (
+            localName: match.player1.displayName,
+            localScore: match.score(for: .one),
+            opponentName: match.player2.displayName,
+            opponentScore: match.score(for: .two)
+        )
     }
 
     // MARK: - Match-complete (game over) block
@@ -301,14 +361,28 @@ private struct MessagesLandingView: View {
     /// "Rematch" CTA that composes a fresh match with the same players
     /// + format + target mode.
     private func matchCompleteBlock(_ match: Match) -> some View {
-        let winnerName: String? = {
+        // Build the winner banner from the local viewer's perspective.
+        // If the local viewer's slot won → "You won". If the opponent
+        // won → "Challenger won". Falls back to baked player display
+        // names when viewerSlot is nil.
+        let winnerBanner: String? = {
             switch match.outcome {
-            case .player1Won: return match.player1.displayName
-            case .player2Won: return match.player2.displayName
+            case .player1Won:
+                if let slot = viewerSlot { return slot == .one ? "You won" : "Challenger won" }
+                return "\(match.player1.displayName) won"
+            case .player2Won:
+                if let slot = viewerSlot { return slot == .two ? "You won" : "Challenger won" }
+                return "\(match.player2.displayName) won"
             case .tiedAwaitingShootOff: return nil
             case .inProgress: return nil
             }
         }()
+
+        let local = localScorePair(in: match)
+        let localWon = (match.outcome == .player1Won && viewerSlot == .one) ||
+                       (match.outcome == .player2Won && viewerSlot == .two)
+        let opponentWon = (match.outcome == .player1Won && viewerSlot == .two) ||
+                          (match.outcome == .player2Won && viewerSlot == .one)
 
         return VStack(spacing: 10) {
             Text("MATCH COMPLETE")
@@ -316,8 +390,8 @@ private struct MessagesLandingView: View {
                 .tracking(3)
                 .foregroundStyle(.white.opacity(0.7))
 
-            if let winnerName {
-                Text("\(winnerName) won")
+            if let winnerBanner {
+                Text(winnerBanner)
                     .font(.system(size: 22, weight: .black, design: .rounded))
                     .foregroundStyle(LinearGradient(
                         colors: [Color(red: 1.0, green: 0.78, blue: 0.30),
@@ -332,15 +406,15 @@ private struct MessagesLandingView: View {
             }
 
             HStack(spacing: 18) {
-                ScoreCell(name: match.player1.displayName,
-                          score: match.score(for: .one),
-                          isLeading: match.outcome == .player1Won)
+                ScoreCell(name: local.localName,
+                          score: local.localScore,
+                          isLeading: localWon)
                 Text("vs")
                     .font(.system(size: 14, weight: .heavy, design: .rounded))
                     .foregroundStyle(.white.opacity(0.55))
-                ScoreCell(name: match.player2.displayName,
-                          score: match.score(for: .two),
-                          isLeading: match.outcome == .player2Won)
+                ScoreCell(name: local.opponentName,
+                          score: local.opponentScore,
+                          isLeading: opponentWon)
             }
 
             AccentButton(title: "Rematch", icon: "arrow.triangle.2.circlepath") {
@@ -356,22 +430,23 @@ private struct MessagesLandingView: View {
     /// match in App Group storage. The recipient just needs to tap "Send"
     /// and we insert the new bubble into the conversation.
     private func pendingTurnBlock(_ match: Match) -> some View {
-        VStack(spacing: 10) {
+        let local = localScorePair(in: match)
+        return VStack(spacing: 10) {
             Text("YOUR TURN IS READY")
                 .font(.system(size: 11, weight: .heavy, design: .rounded))
                 .tracking(3)
                 .foregroundStyle(.white.opacity(0.7))
 
             HStack(spacing: 18) {
-                ScoreCell(name: match.player1.displayName,
-                          score: match.score(for: .one),
-                          isLeading: match.score(for: .one) >= match.score(for: .two))
+                ScoreCell(name: local.localName,
+                          score: local.localScore,
+                          isLeading: local.localScore >= local.opponentScore)
                 Text("vs")
                     .font(.system(size: 14, weight: .heavy, design: .rounded))
                     .foregroundStyle(.white.opacity(0.55))
-                ScoreCell(name: match.player2.displayName,
-                          score: match.score(for: .two),
-                          isLeading: match.score(for: .two) > match.score(for: .one))
+                ScoreCell(name: local.opponentName,
+                          score: local.opponentScore,
+                          isLeading: local.opponentScore > local.localScore)
             }
 
             Text("End \(match.endIndex + 1)/\(match.format.endsCount) • \(match.format.displayName)")

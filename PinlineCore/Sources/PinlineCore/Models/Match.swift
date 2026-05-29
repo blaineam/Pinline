@@ -59,6 +59,15 @@ public struct Match: Codable, Sendable, Equatable, Identifiable {
     /// Stored on the match itself (not as a local preference) so both clients
     /// in an online match agree on what they're shooting at.
     public var targetMode: TargetMode
+    /// iMessage participant UUID of whoever originated the match (the
+    /// sender of the first bubble). Stamped by the iMessage extension
+    /// when `.createMatch` fires, then carried in every subsequent
+    /// bubble so both ends can resolve which slot the local viewer
+    /// occupies — the originator is always player1, anyone else is
+    /// player2. Nil for matches that didn't originate in iMessage
+    /// (Game Center, pass-and-play, legacy bubbles from builds before
+    /// this field existed).
+    public var iMessageOriginatorId: String?
 
     public init(
         id: UUID = UUID(),
@@ -66,7 +75,8 @@ public struct Match: Codable, Sendable, Equatable, Identifiable {
         player1: Player,
         player2: Player,
         targetMode: TargetMode = .olympic,
-        rangeSeed: UInt64 = .random(in: .min ... .max)
+        rangeSeed: UInt64 = .random(in: .min ... .max),
+        iMessageOriginatorId: String? = nil
     ) {
         self.id = id
         self.format = format
@@ -79,6 +89,7 @@ public struct Match: Codable, Sendable, Equatable, Identifiable {
         self.outcome = .inProgress
         self.rangeSeed = rangeSeed
         self.targetMode = targetMode
+        self.iMessageOriginatorId = iMessageOriginatorId
     }
 
     // Custom Codable to keep older JSON payloads (no targetMode) decodable —
@@ -90,6 +101,7 @@ public struct Match: Codable, Sendable, Equatable, Identifiable {
     private enum CodingKeys: String, CodingKey {
         case id, format, player1, player2, endIndex, arrowIndex
         case currentShooter, shotsByPlayer, outcome, rangeSeed, targetMode
+        case iMessageOriginatorId
     }
 
     public init(from decoder: Decoder) throws {
@@ -115,6 +127,11 @@ public struct Match: Codable, Sendable, Equatable, Identifiable {
         } else {
             self.targetMode = .olympic
         }
+        // Optional — only present on iMessage-originated matches from
+        // builds that include the originator-stamp field. Missing on
+        // every Game Center match and on iMessage bubbles from earlier
+        // builds; those fall back to other slot-resolution paths.
+        self.iMessageOriginatorId = try c.decodeIfPresent(String.self, forKey: .iMessageOriginatorId)
     }
 
     public func player(at slot: PlayerSlot) -> Player {
