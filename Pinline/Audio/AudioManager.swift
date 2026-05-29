@@ -44,6 +44,38 @@ final class AudioManager: ObservableObject {
         self.mainMixer = engine.mainMixerNode
         configureSession()
         buildSFXPool()
+        // On Mac Catalyst (and occasionally iOS) the engine's output
+        // format can change mid-flight — external display attach,
+        // AirPlay route change, audio device switch. When that happens
+        // the SFX pool's connection format becomes stale and the next
+        // `scheduleBuffer` would throw. Rebuild on the change notification.
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleEngineConfigChange),
+            name: .AVAudioEngineConfigurationChange,
+            object: engine
+        )
+    }
+
+    @objc nonisolated private func handleEngineConfigChange(_ note: Notification) {
+        // GameCenterManager-style hop to MainActor for our @MainActor state.
+        Task { @MainActor in self.rebuildSFXPoolAfterConfigChange() }
+    }
+
+    /// Detach the existing SFX players and rebuild against the engine's
+    /// current output format. Idempotent — safe to call multiple times.
+    private func rebuildSFXPoolAfterConfigChange() {
+        for player in sfxPlayers {
+            if player.isPlaying { player.stop() }
+            engine.detach(player)
+        }
+        sfxPlayers.removeAll()
+        sfxFormat = nil
+        buildSFXPool()
+        // The music player needs its connection format refreshed too,
+        // but it stays in sync because its `scheduleBuffer` is called
+        // from the same `engine.outputNode.outputFormat(forBus: 0)`
+        // we read inside `ProceduralMusicPlayer.scheduleNextLoop`.
     }
 
     private func configureSession() {
@@ -107,22 +139,36 @@ final class AudioManager: ObservableObject {
 
     func playRelease() {
         guard sfxEnabled else { return }
-        playOneShot(generator: SFXGenerator.bowstringRelease(sampleRate: engineSampleRate))
+        playOneShot(generator: SFXGenerator.bowstringRelease(sampleRate: sfxSampleRate))
     }
 
     func playImpact(score: Int) {
         guard sfxEnabled else { return }
         // Higher score → cleaner mid-thud. Misses are a bouncy wood-knock.
         let buf = score == 0
-            ? SFXGenerator.miss(sampleRate: engineSampleRate)
-            : SFXGenerator.thwack(intensity: Double(score) / 11.0, sampleRate: engineSampleRate)
+            ? SFXGenerator.miss(sampleRate: sfxSampleRate)
+            : SFXGenerator.thwack(intensity: Double(score) / 11.0, sampleRate: sfxSampleRate)
         playOneShot(generator: buf)
     }
 
     // MARK: - Helpers
 
-    private var engineSampleRate: Double {
-        engine.outputNode.outputFormat(forBus: 0).sampleRate
+    /// Sample rate the SFX pool was CONNECTED with — buffers MUST be
+    /// generated at this rate so `scheduleBuffer` doesn't reject them
+    /// with an NSException ("required condition is false: format must
+    /// match output format"). On Mac Catalyst the engine's output
+    /// format sample rate can drift after init (external display
+    /// attach, audio device switch) but the player's connection format
+    /// is fixed until the engine config changes — using the cached
+    /// `sfxFormat` keeps the buffer and the connection in agreement.
+    ///
+    /// Used to crash on Mac with an AVAudioPlayerNode exception inside
+    /// `scheduleBuffer` because `engineSampleRate` read the live
+    /// 48 kHz output rate while the player was still connected at
+    /// 44.1 kHz from init. Now we read the cached rate.
+    private var sfxSampleRate: Double {
+        sfxFormat?.sampleRate
+            ?? engine.outputNode.outputFormat(forBus: 0).sampleRate
     }
 
     /// Pick the next player node in the pool (round-robin), stop it if it
@@ -133,6 +179,18 @@ final class AudioManager: ObservableObject {
             do { try engine.start() } catch { return }
         }
         guard !sfxPlayers.isEmpty else { return }
+
+        // Belt-and-braces format check. If the buffer's format somehow
+        // diverges from what the player is connected with (e.g. an
+        // AVAudioEngineConfigurationChange we haven't yet handled)
+        // skip scheduling — better silent than a hard NSException crash
+        // on Mac Catalyst.
+        if let want = sfxFormat,
+           generator.format.sampleRate != want.sampleRate
+            || generator.format.channelCount != want.channelCount {
+            return
+        }
+
         let player = sfxPlayers[nextSFXIndex]
         nextSFXIndex = (nextSFXIndex + 1) % sfxPlayers.count
 

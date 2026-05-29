@@ -31,7 +31,18 @@ final class MessagesLandingViewController: UIViewController {
         /// storage that the host app wrote when the local player finished
         /// their arrow.
         case sendPendingTurn(Match)
+        /// Match has ended (one player won, both saw the bubble) and the
+        /// viewer wants to start a brand-new match with the same opponent
+        /// + same format + same target mode. The handler composes a fresh
+        /// Match and sends it as a new bubble.
+        case rematch(Match)
     }
+
+    /// True when the locally-viewing user IS the participant who sent the
+    /// currently-selected bubble. Drives the matchInProgressBlock — we
+    /// show "Waiting on opponent" instead of "Take my turn" because the
+    /// turn is in the OTHER player's court at this point in the loop.
+    public var localIsBubbleSender: Bool = false
 
     private let match: Match?
     /// Pending outgoing turn the host app just finished. When non-nil
@@ -40,11 +51,13 @@ final class MessagesLandingViewController: UIViewController {
     private let pendingTurn: Match?
     private let handler: (Action) -> Void
 
-    init(match: Match?, pendingTurn: Match? = nil, handler: @escaping (Action) -> Void) {
+    init(match: Match?, pendingTurn: Match? = nil, localIsBubbleSender: Bool = false,
+         handler: @escaping (Action) -> Void) {
         self.match = match
         self.pendingTurn = pendingTurn
         self.handler = handler
         super.init(nibName: nil, bundle: nil)
+        self.localIsBubbleSender = localIsBubbleSender
     }
     required init?(coder: NSCoder) { fatalError() }
 
@@ -57,6 +70,7 @@ final class MessagesLandingViewController: UIViewController {
         let host = UIHostingController(rootView: MessagesLandingView(
             match: match,
             pendingTurn: pendingTurn,
+            localIsBubbleSender: localIsBubbleSender,
             onAction: { [weak self] in self?.handler($0) }
         ))
         host.view.backgroundColor = .clear
@@ -76,6 +90,7 @@ final class MessagesLandingViewController: UIViewController {
 private struct MessagesLandingView: View {
     let match: Match?
     let pendingTurn: Match?
+    let localIsBubbleSender: Bool
     let onAction: (MessagesLandingViewController.Action) -> Void
 
     @State private var format: MatchFormat = .classic
@@ -101,12 +116,19 @@ private struct MessagesLandingView: View {
 
                 Spacer(minLength: 4)
 
-                // Priority order: a pending outgoing turn (just finished
-                // in the host app) takes precedence over both the
-                // existing-match and new-match flows. The recipient is
-                // about to send the bubble back to the conversation.
+                // Priority order:
+                //   1. Pending outgoing turn from the host app — about to
+                //      be sent as a new bubble.
+                //   2. Completed match — show results card + rematch CTA.
+                //   3. In-progress match — show "Take my turn" (or
+                //      "Waiting…" if the local user is the sender of THIS
+                //      bubble; the play has already passed back to the
+                //      opponent).
+                //   4. No match in bubble — new-match composer.
                 if let pending = pendingTurn {
                     pendingTurnBlock(pending)
+                } else if let match, match.isComplete {
+                    matchCompleteBlock(match)
                 } else if let match {
                     matchInProgressBlock(match)
                 } else {
@@ -224,26 +246,107 @@ private struct MessagesLandingView: View {
                 .font(.caption2)
                 .foregroundStyle(.white.opacity(0.6))
 
-            // Primary CTA — play the turn IN the bubble (no app redirect).
-            AccentButton(title: "Take my turn", icon: "scope") {
-                onAction(.takeTurn(match))
+            if localIsBubbleSender {
+                // The local user is the one who SENT this bubble. The
+                // turn has passed back to the opponent — show a clear
+                // "waiting" affordance and don't let the local user
+                // replay from their own bubble.
+                HStack(spacing: 8) {
+                    Image(systemName: "hourglass")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(Color(red: 0.78, green: 0.95, blue: 0.20))
+                    Text("Waiting for \(opponentName(for: match))")
+                        .font(.system(size: 13, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+                .background(Color.black.opacity(0.45))
+                .clipShape(Capsule())
+                .padding(.top, 4)
+            } else {
+                // Primary CTA — play the turn IN the bubble (no app redirect).
+                AccentButton(title: "Take my turn", icon: "scope") {
+                    onAction(.takeTurn(match))
+                }
+                .padding(.top, 4)
+
+                // Secondary CTA — fall back to the full 3D version in the
+                // main app. Small + low-emphasis so the in-bubble flow is the
+                // obvious default.
+                Button {
+                    onAction(.openApp)
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.up.right.square")
+                            .font(.system(size: 10, weight: .bold))
+                        Text("Open full app")
+                            .font(.system(size: 11, weight: .medium, design: .rounded))
+                    }
+                    .foregroundStyle(.white.opacity(0.55))
+                }
+            }
+        }
+    }
+
+    /// Name of the player whose turn is next. Used only for the
+    /// "Waiting for X" label in the sender-side wait state.
+    private func opponentName(for match: Match) -> String {
+        match.player(at: match.currentShooter).displayName
+    }
+
+    // MARK: - Match-complete (game over) block
+
+    /// Shown when match.isComplete. Big winner banner, both totals, a
+    /// "Rematch" CTA that composes a fresh match with the same players
+    /// + format + target mode.
+    private func matchCompleteBlock(_ match: Match) -> some View {
+        let winnerName: String? = {
+            switch match.outcome {
+            case .player1Won: return match.player1.displayName
+            case .player2Won: return match.player2.displayName
+            case .tiedAwaitingShootOff: return nil
+            case .inProgress: return nil
+            }
+        }()
+
+        return VStack(spacing: 10) {
+            Text("MATCH COMPLETE")
+                .font(.system(size: 11, weight: .heavy, design: .rounded))
+                .tracking(3)
+                .foregroundStyle(.white.opacity(0.7))
+
+            if let winnerName {
+                Text("\(winnerName) won")
+                    .font(.system(size: 22, weight: .black, design: .rounded))
+                    .foregroundStyle(LinearGradient(
+                        colors: [Color(red: 1.0, green: 0.78, blue: 0.30),
+                                 Color(red: 0.98, green: 0.42, blue: 0.18)],
+                        startPoint: .top, endPoint: .bottom
+                    ))
+                    .shadow(color: Color(red: 1.0, green: 0.55, blue: 0.20).opacity(0.5), radius: 10)
+            } else {
+                Text("Sudden death")
+                    .font(.system(size: 22, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
+            }
+
+            HStack(spacing: 18) {
+                ScoreCell(name: match.player1.displayName,
+                          score: match.score(for: .one),
+                          isLeading: match.outcome == .player1Won)
+                Text("vs")
+                    .font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.55))
+                ScoreCell(name: match.player2.displayName,
+                          score: match.score(for: .two),
+                          isLeading: match.outcome == .player2Won)
+            }
+
+            AccentButton(title: "Rematch", icon: "arrow.triangle.2.circlepath") {
+                onAction(.rematch(match))
             }
             .padding(.top, 4)
-
-            // Secondary CTA — fall back to the full 3D version in the
-            // main app. Small + low-emphasis so the in-bubble flow is the
-            // obvious default.
-            Button {
-                onAction(.openApp)
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "arrow.up.right.square")
-                        .font(.system(size: 10, weight: .bold))
-                    Text("Open full app")
-                        .font(.system(size: 11, weight: .medium, design: .rounded))
-                }
-                .foregroundStyle(.white.opacity(0.55))
-            }
         }
     }
 

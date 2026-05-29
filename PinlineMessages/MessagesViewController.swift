@@ -67,9 +67,23 @@ final class MessagesViewController: MSMessagesAppViewController {
         // supported as a legacy bridge — most players will play in the
         // bubble now and never trigger this).
         let pending = IMessageMatchBridge.loadPendingTurn()
+        // Detect whether the LOCAL participant is the one who sent the
+        // currently-selected bubble. When that's true, the play has
+        // already passed to the opponent — we show "Waiting…" instead
+        // of "Take my turn" so the local user can't re-play their own
+        // submitted turn. This is the structural pass-of-play guard
+        // Wise Flyer-style messages games rely on.
+        let localIsSender: Bool = {
+            guard let conversation = activeConversation,
+                  let selected = conversation.selectedMessage,
+                  let sender = selected.senderParticipantIdentifier as UUID?
+            else { return false }
+            return sender == conversation.localParticipantIdentifier
+        }()
         let vc = MessagesLandingViewController(
             match: currentMatch,
-            pendingTurn: pending
+            pendingTurn: pending,
+            localIsBubbleSender: localIsSender
         ) { [weak self] action in
             self?.handle(action: action)
         }
@@ -172,8 +186,22 @@ final class MessagesViewController: MSMessagesAppViewController {
             // Legacy path: host app finished a turn and stashed it. We
             // record + send + clear.
             IMessageMatchBridge.recordMatchProgress(match)
-            sendMatch(match, caption: "Pinline turn — your shot next")
+            sendMatch(match, caption: smartCaption(for: match))
             IMessageMatchBridge.clearPendingTurn()
+
+        case .rematch(let prior):
+            // Compose a brand-new match with the same players + format +
+            // target mode, then send it as a new bubble. Anti-tamper:
+            // record the fresh state so the first incoming turn for this
+            // new match.id has a baseline to compare against.
+            let fresh = Match(
+                format: prior.format,
+                player1: prior.player1,
+                player2: prior.player2,
+                targetMode: prior.targetMode
+            )
+            IMessageMatchBridge.recordMatchProgress(fresh)
+            sendMatch(fresh, caption: "Rematch — Pinline \(fresh.format.displayName)")
         }
     }
 
@@ -185,8 +213,9 @@ final class MessagesViewController: MSMessagesAppViewController {
         IMessageMatchBridge.recordMatchProgress(match)
         isPlayingTurn = false
 
-        // Compose the new bubble with the updated payload.
-        sendMatch(match, caption: "Pinline turn — your shot next")
+        // Compose the new bubble with the updated payload + caption that
+        // accurately reflects the new state (turn / game-over / shoot-off).
+        sendMatch(match, caption: smartCaption(for: match))
         // Update local state to the new match so if the user pops back
         // into the landing UI immediately, they see the new score.
         currentMatch = match
@@ -195,6 +224,23 @@ final class MessagesViewController: MSMessagesAppViewController {
         DispatchQueue.main.async { [weak self] in
             self?.requestPresentationStyle(.compact)
             self?.presentLandingUI()
+        }
+    }
+
+    /// Compose a bubble summary line that matches the match's current
+    /// state. Wise Flyer-style: bubbles read differently depending on
+    /// whether play is mid-match or the game is over.
+    private func smartCaption(for match: Match) -> String {
+        switch match.outcome {
+        case .player1Won:
+            return "Game over — \(match.player1.displayName) won \(match.score(for: .one)) – \(match.score(for: .two))"
+        case .player2Won:
+            return "Game over — \(match.player2.displayName) won \(match.score(for: .two)) – \(match.score(for: .one))"
+        case .tiedAwaitingShootOff:
+            return "Sudden death — tied at \(match.score(for: .one))"
+        case .inProgress:
+            let nextShooter = match.player(at: match.currentShooter).displayName
+            return "Pinline turn — \(nextShooter)'s shot"
         }
     }
 
@@ -221,9 +267,27 @@ final class MessagesViewController: MSMessagesAppViewController {
 
         let layout = MSMessageTemplateLayout()
         layout.image = MessageImageBuilder.image(for: match)
-        layout.caption = "Pinline · \(match.format.displayName)"
-        layout.subcaption = "\(match.player1.displayName) \(match.score(for: .one)) — \(match.score(for: .two)) \(match.player2.displayName)"
-        layout.trailingCaption = "End \(match.endIndex + 1)/\(match.format.endsCount)"
+
+        if match.isComplete {
+            // Game-over bubble: prominent "MATCH COMPLETE" + winner name.
+            // No "end X/Y" trailing because the match is done.
+            layout.caption = "🏆 Pinline · \(match.format.displayName)"
+            switch match.outcome {
+            case .player1Won:
+                layout.subcaption = "\(match.player1.displayName) wins \(match.score(for: .one)) – \(match.score(for: .two)) \(match.player2.displayName)"
+            case .player2Won:
+                layout.subcaption = "\(match.player2.displayName) wins \(match.score(for: .two)) – \(match.score(for: .one)) \(match.player1.displayName)"
+            case .tiedAwaitingShootOff:
+                layout.subcaption = "Sudden death · tied at \(match.score(for: .one))"
+            case .inProgress:
+                layout.subcaption = ""
+            }
+            layout.trailingCaption = "Final"
+        } else {
+            layout.caption = "Pinline · \(match.format.displayName)"
+            layout.subcaption = "\(match.player1.displayName) \(match.score(for: .one)) — \(match.score(for: .two)) \(match.player2.displayName)"
+            layout.trailingCaption = "End \(match.endIndex + 1)/\(match.format.endsCount)"
+        }
         message.layout = layout
 
         conversation.insert(message) { _ in }
