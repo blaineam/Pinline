@@ -152,20 +152,143 @@ capture_one_device() {
   xcrun simctl shutdown "$udid" 2>/dev/null || true
 }
 
+# MARK: - iMessage screenshots
+#
+# App Store Connect has a separate iMessage tab that wants screenshots
+# of the extension running inside the Messages app context (so the
+# bubble + system chrome are visible). The Messages simulator can't be
+# fully scripted — there's no `simctl` verb for "tap the iMessage app
+# drawer" — so this mode is hybrid:
+#
+#   1. Boot the iPhone simulator + install Pinline (extension travels
+#      along inside the .app's PlugIns).
+#   2. Launch Messages.app via simctl + open the Simulator window so
+#      you can actually see + tap.
+#   3. Pause and print instructions for the four shots we want:
+#        a. Conversation thread with a sent Pinline bubble visible
+#        b. iMessage drawer open, Pinline icon selected (landing UI)
+#        c. Expanded in-bubble game — full draw on target
+#        d. Game-over bubble in the conversation
+#      For each one, navigate to the frame, then press Enter in the
+#      terminal — we grab the simulator screen with `simctl io
+#      screenshot` at iPhone 6.9" Display dimensions (1320 × 2868).
+#
+# Output: docs/appstore-screenshots/imessage/<slug>.png
+
+IMESSAGE_OUTDIR="$OUTDIR/imessage"
+typeset -a IMESSAGE_SCENES=(
+  "01-bubble-in-thread|Conversation with Pinline bubble — recipient about to tap"
+  "02-app-drawer-landing|iMessage drawer open, Pinline app selected, landing UI visible"
+  "03-expanded-gameplay|Expanded mode, full-draw on target (peep ring + pins on the bullseye)"
+  "04-bubble-game-over|Conversation showing the final 🏆 game-over bubble"
+)
+
+capture_imessage_set() {
+  local label="iphone-17-pro-max-imessage"
+  local device="iPhone 17 Pro Max"
+
+  log "==== iMessage screenshots ($device) ===="
+  mkdir -p "$IMESSAGE_OUTDIR"
+
+  local udid
+  udid="$(device_udid_for "$device")"
+  if [[ -z "$udid" ]]; then
+    warn "device '$device' not found — skipping"
+    return 1
+  fi
+
+  local app_path
+  app_path="$(build_for_simulator "$device")"
+  if [[ ! -d "$app_path" ]]; then
+    warn "build failed — skipping iMessage capture"
+    return 1
+  fi
+
+  log "Booting $device ($udid)…"
+  xcrun simctl boot "$udid" 2>/dev/null || true
+  xcrun simctl bootstatus "$udid" -b >/dev/null
+
+  log "Installing Pinline (the iMessage extension travels in PlugIns/)…"
+  xcrun simctl install "$udid" "$app_path"
+
+  log "Opening Messages app + Simulator window…"
+  open -a Simulator
+  # The Messages app's bundle id is com.apple.MobileSMS.
+  xcrun simctl launch "$udid" com.apple.MobileSMS >/dev/null
+  sleep 2
+
+  cat <<'EOF'
+
+──────────────────────────────────────────────────────────────────────
+iMessage screenshot capture — hybrid mode
+──────────────────────────────────────────────────────────────────────
+
+The Simulator window is now open with Messages running. Apple's iMessage
+tab in App Store Connect wants screenshots that show the extension UI
+inside the Messages chrome — there's no simctl hook for "tap the
+iMessage drawer," so navigate to each frame manually and press Enter
+in this terminal to capture.
+
+If the simulator has no test conversations, tap the compose icon (the
+square-and-pencil) and start a new message to "Kate Bell" or any
+contact in the sim — message content is irrelevant, you just need a
+thread to tap the iMessage drawer in.
+
+When you're ready for each shot:
+  1. Navigate to the frame in the Simulator
+  2. Switch back here and press Enter
+
+Or press 's' Enter to skip a frame.
+EOF
+
+  for scene in "${IMESSAGE_SCENES[@]}"; do
+    local slug=${scene%%|*}
+    local desc=${scene#*|}
+    print -P "\n%F{magenta}▶%f $slug"
+    print -P "  %F{yellow}$desc%f"
+    print -n "  Press Enter to capture (or 's' Enter to skip): "
+    read response
+    if [[ "$response" == "s" ]]; then
+      warn "skipped $slug"
+      continue
+    fi
+    local outpath="$IMESSAGE_OUTDIR/${label}-${slug}.png"
+    xcrun simctl io "$udid" screenshot "$outpath"
+    ok "saved $outpath"
+  done
+
+  log "Shutting down $device…"
+  xcrun simctl shutdown "$udid" 2>/dev/null || true
+}
+
 main() {
   log "Pinline App Store screenshot capture"
   log "Output → $OUTDIR"
   echo
 
-  for entry in "${DEVICES[@]}"; do
-    local label=${entry%%|*}
-    local device=${entry#*|}
-    capture_one_device "$label" "$device" || warn "device $device failed"
-    echo
-  done
+  # Allow the user to request just the iMessage set via flag.
+  local mode="${1:-all}"
+
+  if [[ "$mode" != "imessage-only" ]]; then
+    for entry in "${DEVICES[@]}"; do
+      local label=${entry%%|*}
+      local device=${entry#*|}
+      capture_one_device "$label" "$device" || warn "device $device failed"
+      echo
+    done
+  fi
+
+  if [[ "$mode" == "all" || "$mode" == "imessage-only" || "$mode" == "imessage" ]]; then
+    capture_imessage_set || warn "iMessage capture failed"
+  fi
 
   ok "Done. Screenshots in $OUTDIR"
   ls -la "$OUTDIR"
+  if [[ -d "$IMESSAGE_OUTDIR" ]]; then
+    echo
+    log "iMessage shots:"
+    ls -la "$IMESSAGE_OUTDIR"
+  fi
 }
 
 main "$@"

@@ -2,13 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <!-- App Group shared with the host Pinline app. Lets this extension
-         read the pending-outgoing-turn payload that the main app wrote
-         after the user completed an arrow, so we can offer a "Send your
-         turn" CTA that inserts a fresh bubble into the conversation. -->
-    <key>com.apple.security.application-groups</key>
-    <array>
-        <string>group.com.blainemiller.pinline</string>
-    </array>
+    <!-- App Group temporarily removed — the in-bubble SceneKit game flow
+         doesn't need shared UserDefaults. See Pinline.entitlements for
+         the full rationale. -->
 </dict>
 </plist>
