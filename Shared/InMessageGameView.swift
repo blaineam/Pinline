@@ -1,23 +1,27 @@
 import SwiftUI
+import SceneKit
 import PinlineCore
 
-/// Self-contained 2D archery view for taking exactly ONE arrow from
-/// inside the iMessage extension. Same PinlineCore physics, sway, wind,
-/// and scoring as the main app — just rendered with SwiftUI shapes
-/// instead of SceneKit so it fits comfortably in the extension's
-/// ~120 MB expanded memory budget.
+/// Self-contained 3D archery view for taking exactly ONE arrow from
+/// inside the iMessage extension. Uses the actual `ArcheryScene` +
+/// `ArcherySceneView` + `SightView` + `BowControlOverlay` from the main
+/// app (cross-compiled into PinlineMessages via project.yml `sources:`
+/// directives), so what the recipient plays inside the bubble is the
+/// real game — not a 2D approximation.
 ///
-/// Lifecycle:
-///   1. Caller provides the incoming `Match` + the `LocalSlot` (which
-///      slot is the device-holder taking this turn).
-///   2. User taps and holds to draw. Drag adjusts aim. Release fires.
-///   3. Physics + sway compute the hit point + score.
-///   4. After ~1.6 s of arrow-flight + score reveal, we record the shot
-///      into the match and call `onTurnComplete(updatedMatch)`.
+/// Differences from the main `GameView`:
+///   * No `GameSession` / `AudioManager` / `HapticsManager` /
+///     `UnitsPreference` dependencies. SFX + music are skipped (audio
+///     in an iMessage extension is sketchy anyway). Haptics use a
+///     direct `UIImpactFeedbackGenerator`.
+///   * Records ONE arrow and hands the updated Match back via
+///     `onTurnComplete`. The full match-flow / handoff / Game Center
+///     wiring belongs to the host app.
+///   * Mini HUD chips replace the full `HUDView` (which depends on
+///     UnitsPreference).
 ///
-/// The view never decides what to do AFTER the turn — that's the caller's
-/// job (the MessagesViewController inserts the bubble + collapses the
-/// presentation style).
+/// Memory: ArcheryScene runs ~50-80 MB in steady-state. iMessage
+/// expanded mode budget is ~120 MB, so we're within the envelope.
 public struct InMessageGameView: View {
 
     public let match: Match
@@ -55,292 +59,233 @@ private struct Content: View {
     let onTurnComplete: (Match) -> Void
     let onAbort: () -> Void
 
-    // The current shooting station for this turn, derived from the
-    // match's MatchEngine seed. Same DeterministicRange both clients
-    // would see, so the wind + distance is shared.
-    @State private var station: ShotStation?
+    @State private var shotEngine: ShotEngine?
+    @State private var displayLink: InMessageDisplayLink?
+    @State private var sightZoomed: Bool = false
+    @State private var arrowFlying: Bool = false
+    @State private var lastShot: Shot?
+    @State private var resetNonce: Int = 0
+    @State private var scorePopup: IMScorePopup?
+    @State private var processedLandingForShot: UUID?
 
-    // Bow draw state — tracked locally, never published outside.
-    @State private var drawProgress: Double = 0
-    @State private var aimX: Double = 0  // metres on target plane
-    @State private var aimY: Double = 0
-    @State private var sway = SwayCalculator()
-    @State private var sightOffset: SIMD2<Double> = .zero
-    @State private var holdSeconds: Double = 0
-    @State private var lastTick: Date?
-    @State private var fullDrawReachedAt: Date?
+    private let shooterBowColorHex: String
 
-    // Result flow.
-    @State private var phase: Phase = .ready
-    @State private var hit: HitPoint?
-    @State private var finalScore: Int = 0
-    @State private var arrowAnimationProgress: Double = 0
-
-    // Display-link tick that drives draw + sway. Built on app-side
-    // CADisplayLink in the main app; in the extension we use a Timer
-    // for simplicity since the math is light.
-    @State private var tickTimer: Timer?
-
-    private enum Phase: Equatable {
-        case ready              // waiting for the player to start drawing
-        case drawing            // touch-and-hold in progress
-        case loosing            // arrow in flight + result reveal
-        case complete           // shot recorded; calling onTurnComplete soon
+    init(
+        match: Match,
+        localSlot: PlayerSlot,
+        onTurnComplete: @escaping (Match) -> Void,
+        onAbort: @escaping () -> Void
+    ) {
+        self.match = match
+        self.localSlot = localSlot
+        self.onTurnComplete = onTurnComplete
+        self.onAbort = onAbort
+        self.shooterBowColorHex = match.player(at: match.currentShooter).bowColorHex
     }
 
     var body: some View {
-        GeometryReader { geo in
-            let lane = computeLane(in: geo.size)
-
-            ZStack {
-                // Sky → ground gradient backdrop. Tinted to whatever
-                // time-of-day the station resolved to.
-                backgroundLayer
-                    .ignoresSafeArea()
-
-                // The target (Olympic 10-ring boss OR animal silhouette)
-                // sits "down range" — smaller at greater distance.
-                TargetView(
-                    kind: station?.target ?? .olympic,
-                    size: lane.targetSize,
-                    hit: phase == .loosing || phase == .complete ? hit : nil,
-                    score: finalScore
-                )
-                .position(x: lane.targetCenter.x, y: lane.targetCenter.y)
-
-                // Arrow in flight (only during loosing phase).
-                if phase == .loosing, let hit = hit {
-                    arrowFlight(in: geo.size, hitPoint: hit, lane: lane)
-                }
-
-                // Compound sight overlay — peep ring + horizontal pins.
-                // Wanders with sway. Hidden once we've released.
-                if phase == .drawing || phase == .ready {
-                    SightOverlay(
-                        drawProgress: drawProgress,
-                        aimOffset: CGSize(
-                            width: aimX / (station?.distanceMeters ?? 30) * 380,
-                            height: -aimY / (station?.distanceMeters ?? 30) * 380
-                        ),
-                        sway: CGSize(
-                            width: sightOffset.x / max(1, station?.distanceMeters ?? 30) * 380,
-                            height: -sightOffset.y / max(1, station?.distanceMeters ?? 30) * 380
-                        )
-                    )
-                    .position(x: geo.size.width / 2, y: lane.targetCenter.y)
-                    .allowsHitTesting(false)
-                }
-
-                // Score popup on completion.
-                if phase == .complete || phase == .loosing {
-                    Text(scoreLabel)
-                        .font(.system(size: 96, weight: .black, design: .rounded))
-                        .foregroundStyle(scoreColor)
-                        .shadow(color: scoreColor.opacity(0.6), radius: 14)
-                        .opacity(arrowAnimationProgress > 0.85 ? 1 : 0)
-                        .animation(.easeOut(duration: 0.2), value: arrowAnimationProgress > 0.85)
-                        .allowsHitTesting(false)
-                }
-
-                // HUD (top + bottom chips), always visible.
-                hudOverlay(geo: geo, lane: lane)
-
-                // Touch-capture layer for tap-and-hold. Lives behind the
-                // HUD chips so the close button stays tappable.
-                touchLayer(in: geo.size)
+        ZStack {
+            // Loading splash until the engine is set up. Same pattern
+            // GameView uses so the user sees SOMETHING the moment they
+            // tap "Take my turn".
+            if shotEngine == nil {
+                IMLoadingSplash()
             }
-            .onAppear { onAppear() }
-            .onDisappear { tickTimer?.invalidate(); tickTimer = nil }
+
+            if let engine = shotEngine {
+                ArcherySceneView(
+                    engine: engine,
+                    fireTrigger: arrowFlying,
+                    shot: lastShot,
+                    resetNonce: resetNonce,
+                    shooterBowColorHex: shooterBowColorHex,
+                    onArrowLanded: handleArrowLanded
+                )
+                .ignoresSafeArea()
+
+                miniHUD(engine: engine)
+
+                SightView(engine: engine)
+
+                BowControlOverlay(
+                    engine: engine,
+                    sightZoomed: $sightZoomed,
+                    onRelease: handleRelease
+                )
+                .onChange(of: engine.stage) { _, newStage in
+                    handleStageChange(newStage)
+                }
+
+                if let popup = scorePopup {
+                    IMScorePopupView(popup: popup)
+                        .allowsHitTesting(false)
+                        .transition(.identity)
+                }
+            }
+
+            // Top-right dismiss button — lets the user back out of a
+            // turn without recording it.
+            VStack {
+                HStack {
+                    Spacer()
+                    Button(action: onAbort) {
+                        Image(systemName: "xmark")
+                            .font(.body.bold())
+                            .frame(width: 32, height: 32)
+                            .background(Color.black.opacity(0.55))
+                            .clipShape(Circle())
+                            .foregroundStyle(.white)
+                    }
+                    .padding(.trailing, 12)
+                    .padding(.top, 6)
+                }
+                Spacer()
+            }
         }
+        .onAppear { setupShot() }
+        .onDisappear { teardown() }
     }
 
-    // MARK: - Lifecycle / setup
+    // MARK: - Setup / teardown
 
-    private func onAppear() {
-        // Resolve the station for THIS turn from the match's deterministic
-        // range. Both clients call the same MatchEngine.currentStation
-        // and get the same wind + distance + target.
-        station = MatchEngine.currentStation(for: match)
-        sway.reset()
-        sightOffset = sway.currentOffset
-        startTickTimer()
-    }
-
-    private func startTickTimer() {
-        tickTimer?.invalidate()
-        // 30 Hz is plenty for sway + draw progression. We're not driving
-        // any 3D animation.
-        tickTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30.0, repeats: true) { _ in
-            tick()
-        }
-    }
-
-    private func tick() {
-        let now = Date()
-        guard let last = lastTick else {
-            lastTick = now
+    private func setupShot() {
+        guard let station = MatchEngine.currentStation(for: match) else {
+            // Nothing to shoot — match is exhausted. Just bail.
+            onAbort()
             return
         }
-        let dt = now.timeIntervalSince(last)
-        lastTick = now
+        let engine = ShotEngine(
+            station: station,
+            endIndex: match.endIndex,
+            arrowIndex: match.arrowIndex
+        )
+        shotEngine = engine
+        lastShot = nil
+        arrowFlying = false
+        sightZoomed = false
+        scorePopup = nil
+        processedLandingForShot = nil
 
-        switch phase {
-        case .drawing:
-            // Draw progress ramps to 1 over ~0.8 s.
-            let prior = drawProgress
-            drawProgress = min(1, drawProgress + dt / 0.8)
-            if prior < 1 && drawProgress >= 1 {
-                fullDrawReachedAt = now
-            }
-            // Sway only ticks once we're at full draw — same as the main
-            // app's ShotEngine logic.
-            if drawProgress >= 1, let fdStart = fullDrawReachedAt {
-                holdSeconds = now.timeIntervalSince(fdStart)
-                sightOffset = sway.step(dt: dt, holdSeconds: holdSeconds)
-                // Auto-release on overdraw (compound bow analogue).
-                if holdSeconds >= 7.0 {
-                    fireShot(reason: .overdraw)
-                }
-            }
-        case .loosing:
-            // Animate arrow flight progress 0 → 1 over 1.4 s.
-            arrowAnimationProgress = min(1, arrowAnimationProgress + dt / 1.4)
-            if arrowAnimationProgress >= 1 {
-                advanceToComplete()
-            }
-        case .ready, .complete:
-            break
+        displayLink?.invalidate()
+        displayLink = InMessageDisplayLink { engine.tick() }
+        resetNonce += 1
+    }
+
+    private func teardown() {
+        displayLink?.invalidate()
+        displayLink = nil
+        shotEngine = nil
+        lastShot = nil
+        scorePopup = nil
+    }
+
+    // MARK: - Touch / engine transitions
+
+    private func handleStageChange(_ stage: DrawStage) {
+        switch stage {
+        case .idle, .released, .drawing:
+            if sightZoomed { withAnimation(.easeInOut(duration: 0.18)) { sightZoomed = false } }
+        case .fullDraw, .overdraw:
+            if !sightZoomed { withAnimation(.easeInOut(duration: 0.25)) { sightZoomed = true } }
+        }
+        // Overdraw auto-release safety: if the engine fired on its own,
+        // pick up the shot here. Same pattern as GameView.handleStageChange.
+        if case .released = stage,
+           !arrowFlying,
+           let engine = shotEngine,
+           let auto = engine.completedShot,
+           lastShot?.id != auto.id {
+            startArrowFlight(for: auto)
         }
     }
 
-    // MARK: - Touch handling
-
-    private func touchLayer(in size: CGSize) -> some View {
-        let gesture = DragGesture(minimumDistance: 0)
-            .onChanged { value in
-                if phase == .ready {
-                    phase = .drawing
-                    lastTick = Date()
-                    fullDrawReachedAt = nil
-                }
-                guard phase == .drawing else { return }
-                // Convert finger drag into target-plane metres (linear,
-                // not angle-correct — close enough for the 2D view).
-                let dist = station?.distanceMeters ?? 30
-                let dx = value.translation.width / size.width * dist * 0.5
-                let dy = -value.translation.height / size.height * dist * 0.5
-                aimX = Double(dx)
-                aimY = Double(dy)
-            }
-            .onEnded { _ in
-                if phase == .drawing {
-                    fireShot(reason: .release)
-                }
-            }
-        return Color.clear
-            .contentShape(Rectangle())
-            .gesture(gesture)
+    private func handleRelease() {
+        guard let engine = shotEngine else { return }
+        let shot: Shot
+        if let already = engine.completedShot, lastShot?.id != already.id, !arrowFlying {
+            shot = already
+        } else if let manual = engine.release() {
+            shot = manual
+        } else {
+            return
+        }
+        startArrowFlight(for: shot)
     }
 
-    private enum FireReason { case release, overdraw }
-
-    private func fireShot(reason: FireReason) {
-        guard let station = station else { return }
-        let aim = AimOffset(
-            xMeters: aimX + sightOffset.x,
-            yMeters: aimY + sightOffset.y
-        )
-        let computed = ArrowPhysics.computeHit(
-            aimOffset: aim,
-            chosenPinYards: 40,
-            targetDistanceMeters: station.distanceMeters,
-            wind: station.wind
-        )
-        let score = Scoring.score(hit: computed, target: station.target)
-        hit = computed
-        finalScore = score
-        phase = .loosing
-        arrowAnimationProgress = 0
-        _ = reason
+    private func startArrowFlight(for shot: Shot) {
+        InMessageHaptics.fire()
+        arrowFlying = true
+        lastShot = shot
+        // Safety fallback in case SCNAction completion never fires.
+        let snapshot = shot
+        DispatchQueue.main.asyncAfter(deadline: .now() + 7.5) {
+            if self.arrowFlying && self.lastShot?.id == snapshot.id {
+                self.handleArrowLanded()
+            }
+        }
     }
 
-    private func advanceToComplete() {
-        // Record the shot into the match. The end-of-match flow is the
-        // caller's job — we just hand back the updated payload.
-        guard let station = station, let hit = hit else { return }
-        var advanced = match
-        let aim = AimOffset(
-            xMeters: aimX + sightOffset.x,
-            yMeters: aimY + sightOffset.y
-        )
-        let shot = Shot(
-            endIndex: advanced.endIndex,
-            arrowIndex: advanced.arrowIndex,
-            station: station,
-            chosenPinYards: 40,
-            aimOffset: aim,
-            hitPoint: hit,
-            score: finalScore,
-            holdSeconds: holdSeconds
-        )
-        advanced = MatchEngine.recordShot(shot, in: advanced)
-        phase = .complete
-        tickTimer?.invalidate()
-        tickTimer = nil
-        // Give the score popup a beat to read before we hand off.
+    private func handleArrowLanded() {
+        guard let shot = lastShot else { return }
+        guard processedLandingForShot != shot.id else { return }
+        processedLandingForShot = shot.id
+
+        InMessageHaptics.impact(score: shot.score)
+
+        let advanced = MatchEngine.recordShot(shot, in: match)
+        let popupScore = shot.score
+        DispatchQueue.main.async {
+            scorePopup = IMScorePopup(score: popupScore, isMax: popupScore >= 10)
+        }
+        // Give the popup ~0.9 s to read, then hand the updated match
+        // back to the extension shell so it can compose + send the
+        // bubble.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
             onTurnComplete(advanced)
         }
     }
 
-    // MARK: - HUD
+    // MARK: - Mini HUD (replaces HUDView, which depends on UnitsPreference)
 
-    private func hudOverlay(geo: GeometryProxy, lane: LaneLayout) -> some View {
-        VStack {
-            // Top: dismiss + arrow count.
-            HStack(spacing: 10) {
-                Button(action: onAbort) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 14, weight: .heavy))
-                        .frame(width: 30, height: 30)
-                        .background(Color.black.opacity(0.5))
-                        .clipShape(Circle())
-                        .foregroundStyle(.white)
-                }
-                Spacer()
-                Text("END \(match.endIndex + 1)/\(match.format.endsCount) · ARROW \(match.arrowIndex + 1)/\(match.format.arrowsPerEnd)")
-                    .font(.system(size: 11, weight: .heavy, design: .rounded))
-                    .tracking(1.5)
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(Color.black.opacity(0.5))
-                    .clipShape(Capsule())
-                Spacer()
-                Color.clear.frame(width: 30, height: 30)
-            }
-            .padding(.horizontal, 14)
-            .padding(.top, 10)
-
-            Spacer()
-
-            // Bottom: distance + wind chips.
-            HStack(alignment: .bottom) {
+    private func miniHUD(engine: ShotEngine) -> some View {
+        let station = engine.station
+        return VStack {
+            // Top chip — distance + target type
+            HStack {
                 infoChip(
                     icon: "scope",
-                    title: station.map { "\(Int($0.distanceMeters.rounded())) m" } ?? "—",
-                    subtitle: station?.target.displayName ?? ""
+                    title: "\(Int(station.distanceMeters.rounded())) m",
+                    subtitle: station.target.displayName
                 )
                 Spacer()
+                Text("END \(match.endIndex + 1)/\(match.format.endsCount) · ARROW \(match.arrowIndex + 1)/\(match.format.arrowsPerEnd)")
+                    .font(.system(size: 10, weight: .heavy, design: .rounded))
+                    .tracking(1.3)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Color.black.opacity(0.55))
+                    .clipShape(Capsule())
+                Spacer()
+                // Spacer for the dismiss button (rendered above)
+                Color.clear.frame(width: 32, height: 32)
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 10)
+            Spacer()
+            // Bottom chip — wind
+            HStack {
+                Spacer()
                 infoChip(
-                    icon: station.flatMap { $0.wind.lateralComponent >= 0 ? "arrow.right" : "arrow.left" } ?? "wind",
-                    title: station.map { String(format: "%.1f m/s", abs($0.wind.lateralComponent)) } ?? "—",
-                    subtitle: phaseLabel
+                    icon: arrowIcon(for: station.wind),
+                    title: String(format: "%.1f m/s", abs(station.wind.lateralComponent)),
+                    subtitle: windDirectionLabel(for: station.wind)
                 )
             }
             .padding(.horizontal, 12)
-            .padding(.bottom, 14)
+            .padding(.bottom, 12)
         }
+        .allowsHitTesting(false)
     }
 
     private func infoChip(icon: String, title: String, subtitle: String) -> some View {
@@ -350,112 +295,43 @@ private struct Content: View {
                 .foregroundStyle(Color(red: 0.78, green: 0.95, blue: 0.20))
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
-                    .font(.system(size: 16, weight: .heavy, design: .rounded))
+                    .font(.system(size: 15, weight: .heavy, design: .rounded))
                     .foregroundStyle(.white)
                 Text(subtitle)
-                    .font(.system(size: 10, weight: .medium, design: .rounded))
+                    .font(.system(size: 9, weight: .medium, design: .rounded))
                     .foregroundStyle(.white.opacity(0.7))
             }
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .padding(.vertical, 7)
         .background(Color.black.opacity(0.55))
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
-    private var phaseLabel: String {
-        switch phase {
-        case .ready:    return "TAP & HOLD"
-        case .drawing:  return drawProgress < 1 ? "DRAWING" : "FULL DRAW"
-        case .loosing:  return "ARROW AWAY"
-        case .complete: return "SCORED"
-        }
+    private func arrowIcon(for wind: Wind) -> String {
+        if abs(wind.lateralComponent) < 0.4 { return "wind" }
+        return wind.lateralComponent > 0 ? "arrow.right" : "arrow.left"
     }
 
-    // MARK: - Visual layers
-
-    private var backgroundLayer: some View {
-        LinearGradient(
-            colors: [
-                Color(red: 0.07, green: 0.12, blue: 0.26),
-                Color(red: 0.16, green: 0.23, blue: 0.45),
-                Color(red: 0.78, green: 0.42, blue: 0.30)
-            ],
-            startPoint: .top, endPoint: .bottom
-        )
+    private func windDirectionLabel(for wind: Wind) -> String {
+        if abs(wind.lateralComponent) < 0.4 { return "CALM" }
+        return wind.lateralComponent > 0 ? "RIGHT" : "LEFT"
     }
+}
 
-    private struct LaneLayout {
-        let targetSize: CGFloat
-        let targetCenter: CGPoint
-        let shooterPoint: CGPoint
+// MARK: - Score popup
+
+private struct IMScorePopup: Identifiable {
+    let id = UUID()
+    let score: Int
+    let isMax: Bool
+    var label: String {
+        if score == 0 { return "MISS" }
+        if score == 11 { return "X" }
+        return "\(score)"
     }
-
-    private func computeLane(in size: CGSize) -> LaneLayout {
-        let dist = station?.distanceMeters ?? 30
-        // Target shrinks linearly with distance for visual depth.
-        let baseTargetSize = min(size.width, size.height) * 0.34
-        let scaledSize = baseTargetSize * (20 / max(20, dist))
-        let center = CGPoint(x: size.width / 2, y: size.height * 0.36)
-        let shooter = CGPoint(x: size.width / 2, y: size.height * 0.92)
-        return LaneLayout(
-            targetSize: scaledSize,
-            targetCenter: center,
-            shooterPoint: shooter
-        )
-    }
-
-    /// Animate the arrow flying from the shooter point to the resolved
-    /// hit point on the target plane.
-    private func arrowFlight(in size: CGSize, hitPoint: HitPoint, lane: LaneLayout) -> some View {
-        let dist = max(1, station?.distanceMeters ?? 30)
-        // Convert metres-on-target → screen pts using the target sprite's
-        // half-width as the scale anchor.
-        let halfWidth = lane.targetSize / 2
-        let metresPerPt = (station?.target == .olympic ? 0.61 : 0.5) / Double(halfWidth)
-        let dx = CGFloat(hitPoint.xMeters / metresPerPt)
-        let dy = CGFloat(-hitPoint.yMeters / metresPerPt)
-        let target = CGPoint(x: lane.targetCenter.x + dx, y: lane.targetCenter.y + dy)
-
-        // Quadratic arc from shooter point to target — peak at midpoint
-        // shifted up by ~10% of vertical span.
-        let t = arrowAnimationProgress
-        let midX = (lane.shooterPoint.x + target.x) / 2
-        let midY = min(lane.shooterPoint.y, target.y) - CGFloat(size.height * 0.10)
-        let x = (1 - t) * (1 - t) * lane.shooterPoint.x
-              + 2 * (1 - t) * t * midX
-              + t * t * target.x
-        let y = (1 - t) * (1 - t) * lane.shooterPoint.y
-              + 2 * (1 - t) * t * midY
-              + t * t * target.y
-        _ = dist
-        return Capsule()
-            .fill(Color.white.opacity(0.92))
-            .frame(width: 6, height: 30)
-            .rotationEffect(.radians(arrowAngle(at: t, shooter: lane.shooterPoint, mid: CGPoint(x: midX, y: midY), target: target)))
-            .position(x: x, y: y)
-            .opacity(t < 0.95 ? 1 : 0)
-    }
-
-    private func arrowAngle(at t: Double, shooter: CGPoint, mid: CGPoint, target: CGPoint) -> Double {
-        // Tangent of the bezier — straightforward derivative.
-        let dx = 2 * (1 - t) * (mid.x - shooter.x) + 2 * t * (target.x - mid.x)
-        let dy = 2 * (1 - t) * (mid.y - shooter.y) + 2 * t * (target.y - mid.y)
-        return Double(atan2(dy, dx)) + .pi / 2
-    }
-
-    // MARK: - Score label / colour
-
-    private var scoreLabel: String {
-        switch finalScore {
-        case 0:  return "MISS"
-        case 11: return "X"
-        default: return "\(finalScore)"
-        }
-    }
-
-    private var scoreColor: Color {
-        switch finalScore {
+    var color: Color {
+        switch score {
         case 11, 10: return .yellow
         case 9, 8:   return .red
         case 7, 6:   return .blue
@@ -465,137 +341,108 @@ private struct Content: View {
     }
 }
 
-// MARK: - Target sprite
-
-private struct TargetView: View {
-    let kind: TargetKind
-    let size: CGFloat
-    let hit: HitPoint?
-    let score: Int
-
+private struct IMScorePopupView: View {
+    let popup: IMScorePopup
+    private let lift: CGFloat = 30
     var body: some View {
-        ZStack {
-            switch kind {
-            case .olympic:
-                olympicBoss
-            default:
-                animalSilhouette
+        VStack {
+            Text(popup.label)
+                .font(.system(size: popup.isMax ? 110 : 80, weight: .black, design: .rounded))
+                .foregroundStyle(popup.color)
+                .shadow(color: popup.color.opacity(0.7), radius: popup.isMax ? 30 : 15)
+                .offset(y: -lift)
+            if popup.isMax {
+                Text("BULLSEYE")
+                    .font(.title3.bold())
+                    .foregroundStyle(.yellow)
+                    .padding(.top, -8)
+                    .offset(y: -lift)
             }
-            if let hit = hit {
-                hitMarker(for: hit)
-            }
         }
-        .frame(width: size, height: size)
-    }
-
-    private var olympicBoss: some View {
-        ZStack {
-            ringSet
-        }
-    }
-
-    private var ringSet: some View {
-        // 10 concentric rings: yellow center (10/X), red (8/9), blue (6/7),
-        // black (4/5), white (2/3). Outermost = score 1.
-        ZStack {
-            ring(color: Color(white: 1.0), scale: 1.00)
-            ring(color: Color(white: 1.0), scale: 0.92)
-            ring(color: Color(red: 0.12, green: 0.13, blue: 0.18), scale: 0.74)
-            ring(color: Color(red: 0.12, green: 0.13, blue: 0.18), scale: 0.62)
-            ring(color: Color(red: 0.32, green: 0.55, blue: 0.95), scale: 0.50)
-            ring(color: Color(red: 0.32, green: 0.55, blue: 0.95), scale: 0.40)
-            ring(color: Color(red: 0.95, green: 0.30, blue: 0.20), scale: 0.32)
-            ring(color: Color(red: 0.95, green: 0.30, blue: 0.20), scale: 0.24)
-            ring(color: Color(red: 1.00, green: 0.92, blue: 0.25), scale: 0.18)
-            ring(color: Color(red: 1.00, green: 0.92, blue: 0.25), scale: 0.10)
-        }
-    }
-
-    private func ring(color: Color, scale: CGFloat) -> some View {
-        Circle()
-            .fill(color)
-            .frame(width: size * scale, height: size * scale)
-            .overlay(Circle().stroke(Color.black.opacity(0.25), lineWidth: 1))
-    }
-
-    private var animalSilhouette: some View {
-        ZStack {
-            // Body
-            Capsule()
-                .fill(Color(red: 0.42, green: 0.28, blue: 0.18))
-                .frame(width: size * 0.85, height: size * 0.52)
-                .offset(y: size * 0.05)
-            // Head
-            Circle()
-                .fill(Color(red: 0.42, green: 0.28, blue: 0.18))
-                .frame(width: size * 0.32, height: size * 0.32)
-                .offset(x: size * 0.36, y: -size * 0.18)
-            // Painted kill zone (heart ring on near side)
-            Circle()
-                .stroke(Color(red: 1.00, green: 0.92, blue: 0.25), lineWidth: 3)
-                .frame(width: size * 0.20, height: size * 0.20)
-                .offset(x: -size * 0.10, y: size * 0.04)
-            Circle()
-                .fill(Color(red: 1.00, green: 0.30, blue: 0.20))
-                .frame(width: size * 0.10, height: size * 0.10)
-                .offset(x: -size * 0.10, y: size * 0.04)
-        }
-    }
-
-    /// Show where the arrow lodged on the target — a small marker so the
-    /// player gets visual confirmation of where they actually scored.
-    private func hitMarker(for hit: HitPoint) -> some View {
-        // Convert metres → fractional offset of the target sprite. The
-        // visible target spans 1.22 m for Olympic, ~1 m for animals.
-        let span: Double = kind == .olympic ? 1.22 : 1.0
-        let half = size / 2
-        let dx = CGFloat(hit.xMeters / span * 2) * half
-        let dy = CGFloat(-hit.yMeters / span * 2) * half
-        return Circle()
-            .fill(Color.white)
-            .frame(width: 12, height: 12)
-            .overlay(Circle().stroke(Color.black, lineWidth: 2))
-            .offset(x: dx, y: dy)
     }
 }
 
-// MARK: - Sight overlay (peep + pins)
+// MARK: - Loading splash
 
-private struct SightOverlay: View {
-    let drawProgress: Double
-    let aimOffset: CGSize
-    let sway: CGSize
-
+private struct IMLoadingSplash: View {
+    @State private var spin = false
+    private let peepGreen = Color(red: 0.78, green: 0.95, blue: 0.20)
     var body: some View {
-        let peepDiameter: CGFloat = 200 * drawProgress
         ZStack {
-            Circle()
-                .stroke(Color(red: 0.78, green: 0.95, blue: 0.20), lineWidth: 4)
-                .frame(width: peepDiameter, height: peepDiameter)
-                .shadow(color: Color(red: 0.78, green: 0.95, blue: 0.20).opacity(0.55), radius: 12)
-            // Five pins — vertically stacked dots inside the peep.
-            ForEach(0..<5) { i in
-                Circle()
-                    .fill(pinColor(for: i))
-                    .frame(width: 6, height: 6)
-                    .offset(y: CGFloat(i - 2) * 14)
+            LinearGradient(
+                colors: [
+                    Color(red: 0.06, green: 0.10, blue: 0.22),
+                    Color(red: 0.15, green: 0.22, blue: 0.42)
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+            .ignoresSafeArea()
+            VStack(spacing: 18) {
+                ZStack {
+                    Circle()
+                        .stroke(peepGreen, lineWidth: 4)
+                        .frame(width: 70, height: 70)
+                        .shadow(color: peepGreen.opacity(0.6), radius: 14)
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 28, weight: .heavy))
+                        .foregroundStyle(.white)
+                        .rotationEffect(.degrees(spin ? 360 : 0))
+                }
+                Text("LOADING RANGE")
+                    .font(.system(size: 11, weight: .heavy, design: .rounded))
+                    .tracking(4)
+                    .foregroundStyle(.white.opacity(0.75))
             }
-            // Centre dot — the actual aim point. Moves with aim + sway.
-            Circle()
-                .fill(Color.white)
-                .frame(width: 4, height: 4)
         }
-        .offset(x: aimOffset.width + sway.width, y: aimOffset.height + sway.height)
-        .opacity(drawProgress)
+        .onAppear {
+            withAnimation(.linear(duration: 1.4).repeatForever(autoreverses: false)) {
+                spin = true
+            }
+        }
     }
+}
 
-    private func pinColor(for index: Int) -> Color {
-        switch index {
-        case 0: return Color(red: 0.35, green: 1.00, blue: 0.35)
-        case 1: return Color(red: 1.00, green: 0.92, blue: 0.25)
-        case 2: return Color(red: 1.00, green: 0.55, blue: 0.10)
-        case 3: return Color(red: 1.00, green: 0.30, blue: 0.20)
-        default: return Color(red: 0.30, green: 0.55, blue: 1.00)
-        }
+// MARK: - DisplayLink bridge (extension-local copy)
+
+/// Renamed copy of GameView's DisplayLinkBridge so the extension
+/// doesn't collide with the host app's symbol. Drives ShotEngine.tick()
+/// at the display's refresh rate.
+private final class InMessageDisplayLink {
+    private var link: CADisplayLink?
+    private let target: BridgeTarget
+    init(tick: @escaping () -> Void) {
+        let t = BridgeTarget(block: tick)
+        self.target = t
+        let l = CADisplayLink(target: t, selector: #selector(BridgeTarget.fire))
+        l.add(to: .main, forMode: .common)
+        self.link = l
+    }
+    func invalidate() { link?.invalidate(); link = nil }
+}
+
+private final class BridgeTarget: NSObject {
+    private let block: () -> Void
+    init(block: @escaping () -> Void) { self.block = block }
+    @objc func fire() { block() }
+}
+
+// MARK: - Lightweight haptics
+
+/// Extension-local haptic feedback. Doesn't need the @MainActor
+/// HapticsManager since UIImpactFeedbackGenerator is cheap to create
+/// on demand and the call sites are sparse.
+private enum InMessageHaptics {
+    static func fire() {
+        let gen = UIImpactFeedbackGenerator(style: .medium)
+        gen.prepare()
+        gen.impactOccurred()
+    }
+    static func impact(score: Int) {
+        let style: UIImpactFeedbackGenerator.FeedbackStyle = score >= 10 ? .heavy
+                                                           : score >= 6  ? .medium
+                                                           :               .light
+        let gen = UIImpactFeedbackGenerator(style: style)
+        gen.prepare()
+        gen.impactOccurred()
     }
 }

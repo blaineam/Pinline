@@ -77,6 +77,19 @@ targets:
       # Pull in the App Group bridge so the extension can read/write
       # the pending-outgoing-turn payload from shared UserDefaults.
       - path: Shared
+      # Embed the FULL SceneKit game in the iMessage extension so the
+      # recipient can take their turn in the actual 3D archery range
+      # without an app redirect. The Pinline/Game folder is pure
+      # SceneKit + Palette / texture helpers — no env-object deps, so it
+      # links cleanly into the extension. We also pull in the three
+      # SwiftUI gameplay views (ArcherySceneView, SightView,
+      # BowControlOverlay) that the extension's InMessageGameView
+      # composes. HUDView is NOT shared (depends on UnitsPreference);
+      # the extension uses its own minimal HUD chips instead.
+      - path: Pinline/Game
+      - path: Pinline/UI/ArcherySceneView.swift
+      - path: Pinline/UI/SightView.swift
+      - path: Pinline/UI/BowControlOverlay.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.blainemiller.pinline.messages
