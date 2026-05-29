@@ -13,6 +13,11 @@ struct ArcherySceneView: UIViewRepresentable {
     let shot: Shot?
     let resetNonce: Int          // bump to ask the scene to reload the next arrow
     let shooterBowColorHex: String   // hex colour of the currently shooting player's bow
+    /// Raw value of the active shooter's `FletchingColor`. Pushed
+    /// into SCN via `scene.setFletchingColor` on every resetNonce
+    /// bump so the cock vane on both the nocked + flying arrows
+    /// reflects the current shooter's pick.
+    let shooterFletchingColorRaw: String
     /// Called at the IMPACT moment (not at follow-cam completion) when
     /// the shot is cinematic (score >= 8). Lets the caller play the
     /// thwack/miss SFX the instant the arrow lands — when the camera
@@ -31,6 +36,10 @@ struct ArcherySceneView: UIViewRepresentable {
     /// duration of the replay so the user can read "this is them, not
     /// me" visually.
     let opponentBowColorHex: String?
+    /// Opponent's fletching raw value — repaints the cock vane for
+    /// the replay so the opponent's colour preference shows on the
+    /// in-flight arrow.
+    let opponentFletchingColorRaw: String?
     let onReplayDone: () -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -106,7 +115,8 @@ struct ArcherySceneView: UIViewRepresentable {
             sightOffset: engine.sightOffset,
             aimAdjust: engine.aimAdjust,
             resetNonce: resetNonce,
-            bowColorHex: shooterBowColorHex
+            bowColorHex: shooterBowColorHex,
+            fletchingColorRaw: shooterFletchingColorRaw
         )
         if fireTrigger, let shot = shot, !context.coordinator.didFire {
             context.coordinator.didFire = true
@@ -128,6 +138,7 @@ struct ArcherySceneView: UIViewRepresentable {
             context.coordinator.replayedShotId = replay.id
             context.coordinator.replayOpponentShot(replay,
                                                    opponentBowColorHex: oppBow,
+                                                   opponentFletchingColorRaw: opponentFletchingColorRaw ?? "white",
                                                    onDone: onReplayDone)
         }
     }
@@ -156,6 +167,7 @@ struct ArcherySceneView: UIViewRepresentable {
         private var lastAppliedFOV: CGFloat = -1
         private var lastAppliedDrawProgress: CGFloat = -1
         private var lastAppliedBowColorHex: String = ""
+        private var lastAppliedFletchingColorRaw: String = ""
         /// ID of the most-recently played opponent replay. Compared
         /// against `ArcherySceneView.replayShot.id` in updateUIView to
         /// avoid re-triggering the same replay on every SwiftUI update
@@ -221,7 +233,7 @@ struct ArcherySceneView: UIViewRepresentable {
             inFollowCam = false
         }
 
-        func update(stage: DrawStage, sightOffset: SIMD2<Double>, aimAdjust: SIMD2<Double>, resetNonce: Int, bowColorHex: String) {
+        func update(stage: DrawStage, sightOffset: SIMD2<Double>, aimAdjust: SIMD2<Double>, resetNonce: Int, bowColorHex: String, fletchingColorRaw: String) {
             handleStageTransition(from: lastStage, to: stage)
             lastStage = stage
 
@@ -235,6 +247,14 @@ struct ArcherySceneView: UIViewRepresentable {
                 if bowColorHex != lastAppliedBowColorHex {
                     scene.setBowColor(UIColor(hex: bowColorHex))
                     lastAppliedBowColorHex = bowColorHex
+                }
+                // Same idempotence for the cock-vane (fletching)
+                // colour — only push into SCN when the active
+                // shooter's preferred colour actually changed.
+                if fletchingColorRaw != lastAppliedFletchingColorRaw {
+                    let color = FletchingColor(rawValue: fletchingColorRaw) ?? .white
+                    scene.setFletchingColor(color.uiColor)
+                    lastAppliedFletchingColorRaw = fletchingColorRaw
                 }
             }
 
@@ -349,6 +369,7 @@ struct ArcherySceneView: UIViewRepresentable {
         /// normally.
         func replayOpponentShot(_ shot: Shot,
                                 opponentBowColorHex: String,
+                                opponentFletchingColorRaw: String = "white",
                                 onDone: @escaping () -> Void) {
             let traj = ArrowPhysics.trajectory(
                 aimOffset: shot.aimOffset,
@@ -361,13 +382,16 @@ struct ArcherySceneView: UIViewRepresentable {
             let flightDuration = physicalFlight * 1.8
 
             inFollowCam = true
-            // Capture the active shooter's colour so we can restore the
-            // bow tint after the replay. We DON'T invalidate
-            // `lastAppliedBowColorHex` — that would cause the
-            // SwiftUI-driven update() to keep pushing the active colour
+            // Capture the active shooter's colours so we can restore
+            // them after the replay. We DON'T invalidate the
+            // `lastApplied*` caches — that would cause the SwiftUI-
+            // driven update() to keep pushing the active colours
             // mid-replay and clobber the opponent tint.
             let activeBowHex = lastAppliedBowColorHex
+            let activeFletchingRaw = lastAppliedFletchingColorRaw
             scene.setBowColor(UIColor(hex: opponentBowColorHex))
+            let oppFletching = FletchingColor(rawValue: opponentFletchingColorRaw) ?? .white
+            scene.setFletchingColor(oppFletching.uiColor)
 
             scene.loose(trajectory: traj,
                         duration: flightDuration,
@@ -375,10 +399,14 @@ struct ArcherySceneView: UIViewRepresentable {
                         onImpact: nil) { [weak self] in
                 guard let self = self else { onDone(); return }
                 self.inFollowCam = false
-                // Restore the active shooter's bow colour before the
+                // Restore the active shooter's colours before the
                 // live shot follows.
                 if !activeBowHex.isEmpty {
                     self.scene.setBowColor(UIColor(hex: activeBowHex))
+                }
+                if !activeFletchingRaw.isEmpty,
+                   let restore = FletchingColor(rawValue: activeFletchingRaw) {
+                    self.scene.setFletchingColor(restore.uiColor)
                 }
                 // Reset the bow rig so the next arrow is ready.
                 self.scene.reloadNextArrow()

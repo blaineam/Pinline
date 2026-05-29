@@ -103,10 +103,17 @@ final class GameSession: ObservableObject {
     // MARK: - Match lifecycle
 
     func startLocalMatch(format: MatchFormat) {
+        // Stamp distinct fletching colours on the two players so the
+        // cock vanes are visually distinguishable. Pass-and-play
+        // matches otherwise share the device's SharedDefaults pick
+        // for both slots.
+        var p1 = localPlayer
+        var p2 = Player.localChallenger
+        FletchingColor.stampDistinctColors(p1: &p1, p2: &p2)
         let match = Match(
             format: format,
-            player1: localPlayer,
-            player2: .localChallenger,
+            player1: p1,
+            player2: p2,
             targetMode: preferredTargetMode
         )
         matchOrigin = .local
@@ -116,7 +123,7 @@ final class GameSession: ObservableObject {
 
     func startOnlineMatch(format: MatchFormat) async {
         do {
-            let match = try await gameCenter.findMatch(format: format, localPlayer: localPlayer)
+            let match = try await gameCenter.findMatch(format: format, localPlayer: localPlayer, targetMode: preferredTargetMode)
             matchOrigin = .gameCenter
             // findMatch via the no-UI quick-match path doesn't currently
             // surface the underlying GKTurnBasedMatch; for the lobby path

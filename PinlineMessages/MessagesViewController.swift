@@ -227,10 +227,15 @@ final class MessagesViewController: MSMessagesAppViewController {
             // matches use.
             let myId = activeConversation?.localParticipantIdentifier.uuidString
                 ?? UUID().uuidString
-            let me  = Player(id: myId, displayName: "You",
+            var me  = Player(id: myId, displayName: "You",
                              bowColorHex: "C03030")
-            let opp = Player(id: UUID().uuidString, displayName: "Challenger",
+            var opp = Player(id: UUID().uuidString, displayName: "Challenger",
                              bowColorHex: "2E63C8")
+            // Stamp distinct fletching colours — sender uses their
+            // SharedDefaults pick; opponent gets a randomised
+            // contrasting colour so the cock vanes always read as
+            // different on the target face.
+            FletchingColor.stampDistinctColors(p1: &me, p2: &opp)
             let match = Match(format: format, player1: me, player2: opp,
                               targetMode: targetMode,
                               iMessageOriginatorId: myId)

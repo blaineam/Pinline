@@ -16,6 +16,8 @@ struct TurnBasedLobbyView: UIViewControllerRepresentable {
 
     let format: MatchFormat
     let localPlayer: Player
+    /// Seeder's target preference baked into the seeded Match payload.
+    let targetMode: TargetMode
     let onMatchSelected: (Match, GKTurnBasedMatch) -> Void
     let onCancelled: () -> Void
     let onError: (Error) -> Void
@@ -32,6 +34,7 @@ struct TurnBasedLobbyView: UIViewControllerRepresentable {
         Coordinator(
             format: format,
             localPlayer: localPlayer,
+            targetMode: targetMode,
             onMatchSelected: onMatchSelected,
             onCancelled: onCancelled,
             onError: onError
@@ -75,6 +78,7 @@ struct TurnBasedLobbyView: UIViewControllerRepresentable {
     final class Coordinator: NSObject, GKTurnBasedMatchmakerViewControllerDelegate {
         let format: MatchFormat
         let localPlayer: Player
+        let targetMode: TargetMode
         let onMatchSelected: (Match, GKTurnBasedMatch) -> Void
         let onCancelled: () -> Void
         let onError: (Error) -> Void
@@ -84,12 +88,14 @@ struct TurnBasedLobbyView: UIViewControllerRepresentable {
         init(
             format: MatchFormat,
             localPlayer: Player,
+            targetMode: TargetMode,
             onMatchSelected: @escaping (Match, GKTurnBasedMatch) -> Void,
             onCancelled: @escaping () -> Void,
             onError: @escaping (Error) -> Void
         ) {
             self.format = format
             self.localPlayer = localPlayer
+            self.targetMode = targetMode
             self.onMatchSelected = onMatchSelected
             self.onCancelled = onCancelled
             self.onError = onError
@@ -134,10 +140,11 @@ struct TurnBasedLobbyView: UIViewControllerRepresentable {
                 // safe.
                 let format = self.format
                 let localPlayer = self.localPlayer
+                let targetMode = self.targetMode
                 Task { [weak self] in
                     do {
                         let domainMatch = try await GameCenterManager
-                            .resolveMatchStatic(match, format: format, localPlayer: localPlayer)
+                            .resolveMatchStatic(match, format: format, localPlayer: localPlayer, targetMode: targetMode)
                         viewController.dismiss(animated: true) {
                             self?.onMatchSelected(domainMatch, match)
                         }
@@ -161,22 +168,38 @@ extension GameCenterManager {
     static func resolveMatchStatic(
         _ gkMatch: GKTurnBasedMatch,
         format: MatchFormat,
-        localPlayer: Player
+        localPlayer: Player,
+        targetMode: TargetMode = .olympic
     ) async throws -> Match {
         // Decode is pure data work — safe to do off-main.
         if let data = gkMatch.matchData, !data.isEmpty {
             return try JSONDecoder().decode(Match.self, from: data)
         }
 
-        // Brand new match — seed it with an initial Match payload so the
-        // opponent's side has state to render when they open the bubble.
-        let opponent = gkMatch.participants
-            .first(where: { $0.player?.gamePlayerID != localPlayer.id })?.player
+        // Brand new match — same deterministic + nil-guard seeding
+        // rules as the instance resolveMatch, so participant-vs-slot
+        // matching never falls through to the literal "opponent"
+        // placeholder.
+        guard let oppPlayer = gkMatch.participants
+                .first(where: { $0.player?.gamePlayerID != localPlayer.id })?.player,
+              !oppPlayer.gamePlayerID.isEmpty else {
+            throw GameCenterError.notAuthenticated
+        }
         let opp = Player(
-            id: opponent?.gamePlayerID ?? "opponent",
-            displayName: opponent?.displayName ?? "Opponent"
+            id: oppPlayer.gamePlayerID,
+            displayName: oppPlayer.displayName.isEmpty ? "Opponent" : oppPlayer.displayName
         )
-        let newMatch = Match(format: format, player1: localPlayer, player2: opp)
+        var p1: Player
+        var p2: Player
+        if localPlayer.id <= opp.id {
+            p1 = localPlayer
+            p2 = opp
+        } else {
+            p1 = opp
+            p2 = localPlayer
+        }
+        FletchingColor.stampDistinctColors(p1: &p1, p2: &p2)
+        let newMatch = Match(format: format, player1: p1, player2: p2, targetMode: targetMode)
         let data = try JSONEncoder().encode(newMatch)
         try await gkMatch.saveCurrentTurn(withMatch: data)
         return newMatch

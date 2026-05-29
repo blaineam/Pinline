@@ -197,6 +197,10 @@ struct MainMenuView: View {
 
     private var controls: some View {
         VStack(spacing: 14) {
+            // Target picker — pulled out of Settings so the user can
+            // pick which target kind they want for each new match
+            // without diving into a separate screen.
+            TargetModePicker(selection: $session.preferredTargetMode, accent: peepGreen)
             FormatPicker(selection: $selectedFormat, accent: peepGreen)
                 .padding(.bottom, 4)
 
@@ -335,6 +339,62 @@ private struct DistantTarget: View {
 }
 
 // MARK: - Format picker + menu button
+
+/// Target-kind picker on the main menu — surfaces the two target
+/// modes (Olympic paper, 3D animals) as chips. Moved here from
+/// `SettingsView` so the user can pick the target for the next match
+/// at the moment of choosing how to play.
+private struct TargetModePicker: View {
+    @Binding var selection: TargetMode
+    let accent: Color
+    @EnvironmentObject private var haptics: HapticsManager
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("TARGETS")
+                .font(.caption2.bold())
+                .tracking(2)
+                .foregroundStyle(.white.opacity(0.55))
+            HStack(spacing: 8) {
+                ForEach(TargetMode.allCases, id: \.self) { mode in
+                    Button {
+                        haptics.uiTick()
+                        selection = mode
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: icon(for: mode))
+                                .font(.callout.bold())
+                            Text(mode.displayName)
+                                .font(.subheadline.bold())
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .background(
+                            selection == mode
+                                ? AnyShapeStyle(LinearGradient(
+                                    colors: [accent, accent.opacity(0.7)],
+                                    startPoint: .leading, endPoint: .trailing
+                                  ))
+                                : AnyShapeStyle(Color.white.opacity(0.08))
+                        )
+                        .foregroundColor(selection == mode ? .black : .white)
+                        .clipShape(Capsule())
+                        .overlay(
+                            Capsule()
+                                .stroke(selection == mode ? accent : .clear, lineWidth: 1.5)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private func icon(for mode: TargetMode) -> String {
+        switch mode {
+        case .olympic:     return "scope"
+        case .animalsOnly: return "pawprint.fill"
+        }
+    }
+}
 
 private struct FormatPicker: View {
     @Binding var selection: MatchFormat

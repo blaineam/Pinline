@@ -65,12 +65,14 @@ struct GameView: View {
                     shot: lastShot,
                     resetNonce: resetNonce,
                     shooterBowColorHex: match.player(at: match.currentShooter).bowColorHex,
+                    shooterFletchingColorRaw: match.player(at: match.currentShooter).fletchingColorRaw,
                     onImpactSFX: { [weak audio = audio] score in
                         audio?.playImpact(score: score)
                     },
                     onArrowLanded: handleArrowLanded,
                     replayShot: replayShot,
                     opponentBowColorHex: match.player(at: match.currentShooter.opponent).bowColorHex,
+                    opponentFletchingColorRaw: match.player(at: match.currentShooter.opponent).fletchingColorRaw,
                     onReplayDone: {
                         if let r = replayShot { replayedShotIDs.insert(r.id) }
                         replayShot = nil

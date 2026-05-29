@@ -79,6 +79,7 @@ private struct Content: View {
     @State private var audio: InMessageAudio = InMessageAudio()
 
     private let shooterBowColorHex: String
+    private let shooterFletchingColorRaw: String
 
     init(
         match: Match,
@@ -91,6 +92,7 @@ private struct Content: View {
         self.onTurnComplete = onTurnComplete
         self.onAbort = onAbort
         self.shooterBowColorHex = match.player(at: match.currentShooter).bowColorHex
+        self.shooterFletchingColorRaw = match.player(at: match.currentShooter).fletchingColorRaw
     }
 
     var body: some View {
@@ -109,12 +111,14 @@ private struct Content: View {
                     shot: lastShot,
                     resetNonce: resetNonce,
                     shooterBowColorHex: shooterBowColorHex,
+                    shooterFletchingColorRaw: shooterFletchingColorRaw,
                     onImpactSFX: { score in
                         audio.playImpact(score: score)
                     },
                     onArrowLanded: handleArrowLanded,
                     replayShot: replayShot,
                     opponentBowColorHex: match.player(at: match.currentShooter.opponent).bowColorHex,
+                    opponentFletchingColorRaw: match.player(at: match.currentShooter.opponent).fletchingColorRaw,
                     onReplayDone: { replayShot = nil }
                 )
                 .ignoresSafeArea()

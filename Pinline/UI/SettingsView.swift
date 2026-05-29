@@ -8,6 +8,12 @@ struct SettingsView: View {
     @EnvironmentObject private var units: UnitsPreference
     @Environment(\.dismiss) private var dismiss
 
+    /// Persists in UserDefaults under `"pinline.fletchingColor"`, the
+    /// same key `FletchingColor.current()` reads at match-creation /
+    /// per-shot push time. Stored as the raw string so the iMessage
+    /// extension reads it via the same path.
+    @AppStorage("pinline.fletchingColor") private var fletchingColor: String = "white"
+
     var body: some View {
         NavigationStack {
             Form {
@@ -20,16 +26,17 @@ struct SettingsView: View {
                     .pickerStyle(.segmented)
                 }
                 Section {
-                    Picker("Targets", selection: $session.preferredTargetMode) {
-                        ForEach(TargetMode.allCases, id: \.self) { mode in
-                            Text(mode.displayName).tag(mode)
+                    Picker("Fletching", selection: $fletchingColor) {
+                        ForEach(FletchingColor.allCases) { c in
+                            Label(c.displayName, systemImage: "circle.fill")
+                                .foregroundStyle(c.swiftUIColor)
+                                .tag(c.rawValue)
                         }
                     }
-                    .pickerStyle(.segmented)
                 } header: {
-                    Text("Targets")
+                    Text("Arrow")
                 } footer: {
-                    Text("Olympic uses the classic 10-ring paper boss. 3D Animals cycles whitetail → turkey → boar, two shots per animal before it changes.")
+                    Text("Colour of the cock vane on your arrow. The two hen vanes stay white per archery convention so you can index the nock by feel.")
                         .font(.footnote)
                 }
                 Section("Sound") {

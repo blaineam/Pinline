@@ -68,12 +68,22 @@ final class FirstPersonRig {
     /// Materials whose diffuse colour gets replaced when the active player's bow colour
     /// changes (riser + limbs only — string, cams, grip stay constant).
     private var customColorMaterials: [SCNMaterial] = []
+    /// Diffuse material on the nocked arrow's cock vane (i=0). Saved
+    /// at build time so `setFletchingColor` can repaint just that
+    /// vane mid-match without rebuilding the arrow node.
+    private var nockedArrowCockVaneMaterial: SCNMaterial?
 
     /// Recolour the riser + limbs to the active player's preferred colour.
     func setBowColor(_ color: UIColor) {
         for mat in customColorMaterials {
             mat.diffuse.contents = color
         }
+    }
+
+    /// Recolour the cock vane on the nocked arrow. The other two hen
+    /// vanes stay white per archery convention.
+    func setFletchingColor(_ color: UIColor) {
+        nockedArrowCockVaneMaterial?.diffuse.contents = color
     }
 
     func setDrawProgress(_ progress: CGFloat) {
@@ -416,9 +426,11 @@ final class FirstPersonRig {
 
         for i in 0..<3 {
             let vane = SCNPlane(width: 0.018, height: 0.06)
-            let mat = MaterialMaker.lambert(color: i == 0 ? palette.accent : .white)
+            let isCockVane = (i == 0)
+            let mat = MaterialMaker.lambert(color: isCockVane ? palette.accent : .white)
             mat.isDoubleSided = true
             vane.materials = [mat]
+            if isCockVane { nockedArrowCockVaneMaterial = mat }
             let vaneNode = SCNNode(geometry: vane)
             vaneNode.position = SCNVector3(0, 0, 0.30)
             vaneNode.eulerAngles.z = Float(i) * (2 * Float.pi / 3)
