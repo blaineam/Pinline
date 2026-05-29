@@ -55,6 +55,9 @@ struct GameView: View {
                     shot: lastShot,
                     resetNonce: resetNonce,
                     shooterBowColorHex: match.player(at: match.currentShooter).bowColorHex,
+                    onImpactSFX: { [weak audio = audio] score in
+                        audio?.playImpact(score: score)
+                    },
                     onArrowLanded: handleArrowLanded
                 )
                 .ignoresSafeArea()
@@ -410,7 +413,11 @@ struct GameView: View {
         guard processedLandingForShot != shot.id else { return }
         processedLandingForShot = shot.id
 
-        audio.playImpact(score: shot.score)
+        // Impact SFX: cinematic shots (score >= 8) had it played at the
+        // impact moment via onImpactSFX; non-cinematic shots play here.
+        if shot.score < 8 {
+            audio.playImpact(score: shot.score)
+        }
         haptics.arrowLanded(score: shot.score)
 
         let endBefore = match.endIndex

@@ -778,7 +778,7 @@ final class ArcheryScene: SCNScene {
 
     // MARK: - Public hooks
 
-    func loose(trajectory: [SIMD3<Float>], duration: Double, followCam: Bool, completion: @escaping () -> Void) {
+    func loose(trajectory: [SIMD3<Float>], duration: Double, followCam: Bool, onImpact: (() -> Void)? = nil, completion: @escaping () -> Void) {
         guard trajectory.count >= 2 else { completion(); return }
         rig.loose()
 
@@ -850,9 +850,20 @@ final class ArcheryScene: SCNScene {
         let p2EndCamPos = SCNVector3(impactPoint.x - 0.65, impactPoint.y + 0.30, impactPoint.z + 1.50)
         let p2EndFOV: CGFloat = 28
 
+        // One-shot guard for firing the impact callback exactly once,
+        // at the moment the arrow's TRAIL phase ends. Lets the caller
+        // play the impact SFX in lockstep with the visual instead of
+        // 1.5 s later after the follow-cam HOLD + RETURN phases.
+        var impactFired = false
+
         let action = SCNAction.customAction(duration: totalDuration) { [weak self] node, elapsed in
             let e = Double(elapsed)
             guard let self = self else { return }
+
+            if e >= flightDuration && !impactFired {
+                impactFired = true
+                onImpact?()
+            }
 
             if e < flightDuration {
                 // PHASE 1 — TRAIL

@@ -103,6 +103,9 @@ private struct Content: View {
                     shot: lastShot,
                     resetNonce: resetNonce,
                     shooterBowColorHex: shooterBowColorHex,
+                    onImpactSFX: { score in
+                        audio.playImpact(score: score)
+                    },
                     onArrowLanded: handleArrowLanded
                 )
                 .ignoresSafeArea()
@@ -249,7 +252,10 @@ private struct Content: View {
         processedLandingForShot = shot.id
 
         InMessageHaptics.impact(score: shot.score)
-        audio.playImpact(score: shot.score)
+        // Cinematic shots had impact SFX play at impact moment.
+        if shot.score < 8 {
+            audio.playImpact(score: shot.score)
+        }
 
         let advanced = MatchEngine.recordShot(shot, in: match)
         let popupScore = shot.score

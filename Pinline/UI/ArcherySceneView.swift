@@ -13,10 +13,17 @@ struct ArcherySceneView: UIViewRepresentable {
     let shot: Shot?
     let resetNonce: Int          // bump to ask the scene to reload the next arrow
     let shooterBowColorHex: String   // hex colour of the currently shooting player's bow
+    /// Called at the IMPACT moment (not at follow-cam completion) when
+    /// the shot is cinematic (score >= 8). Lets the caller play the
+    /// thwack/miss SFX the instant the arrow lands — when the camera
+    /// is close-up — instead of after the follow-cam tail.
+    let onImpactSFX: ((Int) -> Void)?
     let onArrowLanded: () -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(station: engine.station, onArrowLanded: onArrowLanded)
+        Coordinator(station: engine.station,
+                    onImpactSFX: onImpactSFX,
+                    onArrowLanded: onArrowLanded)
     }
 
     func makeUIView(context: Context) -> SCNView {
@@ -108,6 +115,7 @@ struct ArcherySceneView: UIViewRepresentable {
         var inFollowCam = false
         private var station: ShotStation
         private let onArrowLanded: () -> Void
+        let onImpactSFX: ((Int) -> Void)?
         private var lastStage: DrawStage = .idle
         private var lastResetNonce: Int = 0
         // Cache the last-applied SCN values so update() can early-out when
@@ -121,7 +129,8 @@ struct ArcherySceneView: UIViewRepresentable {
         private var lastAppliedDrawProgress: CGFloat = -1
         private var lastAppliedBowColorHex: String = ""
 
-        init(station: ShotStation, onArrowLanded: @escaping () -> Void) {
+        init(station: ShotStation, onImpactSFX: ((Int) -> Void)?, onArrowLanded: @escaping () -> Void) {
+            self.onImpactSFX = onImpactSFX
             self.station = station
             self.scene = ArcheryScene(station: station)
             self.onArrowLanded = onArrowLanded
@@ -271,7 +280,16 @@ struct ArcherySceneView: UIViewRepresentable {
             let flightDuration = physicalFlight * 1.8
             let followCam = shot.score >= 8
             if followCam { inFollowCam = true }
-            scene.loose(trajectory: traj, duration: flightDuration, followCam: followCam) { [weak self] in
+            // Cinematic shots get an onImpact callback that fires the
+            // impact SFX (thwack / miss) at the exact moment the arrow
+            // lands — not 1.5 s later after the follow-cam HOLD +
+            // RETURN. Non-cinematic shots pass nil so the caller plays
+            // SFX at score-popup time.
+            let impactSFX = self.onImpactSFX
+            let impactCallback: (() -> Void)? = followCam ? {
+                impactSFX?(shot.score)
+            } : nil
+            scene.loose(trajectory: traj, duration: flightDuration, followCam: followCam, onImpact: impactCallback) { [weak self] in
                 self?.inFollowCam = false
                 onLanded()
             }
