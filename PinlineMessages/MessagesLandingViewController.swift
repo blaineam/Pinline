@@ -17,8 +17,14 @@ final class MessagesLandingViewController: UIViewController {
         /// when they open the bubble. The target mode is encoded into the
         /// shared Match payload so both clients render the same targets.
         case createMatch(MatchFormat, TargetMode)
-        /// Open the host app with the current bubble's match payload so
-        /// the recipient can take their turn.
+        /// Take the recipient's turn INSIDE the iMessage extension —
+        /// expands the presentation style and embeds InMessageGameView.
+        /// This is the primary play path now (replaces the old open-app
+        /// hop).
+        case takeTurn(Match)
+        /// Legacy: open the host app with the bubble payload. Kept as a
+        /// fallback for users who explicitly want the full SceneKit game
+        /// instead of the lightweight in-bubble version.
         case openApp
         /// Send the just-completed local turn back to the conversation as
         /// a new bubble. The payload comes from the App Group shared
@@ -218,10 +224,26 @@ private struct MessagesLandingView: View {
                 .font(.caption2)
                 .foregroundStyle(.white.opacity(0.6))
 
+            // Primary CTA — play the turn IN the bubble (no app redirect).
             AccentButton(title: "Take my turn", icon: "scope") {
-                onAction(.openApp)
+                onAction(.takeTurn(match))
             }
             .padding(.top, 4)
+
+            // Secondary CTA — fall back to the full 3D version in the
+            // main app. Small + low-emphasis so the in-bubble flow is the
+            // obvious default.
+            Button {
+                onAction(.openApp)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.up.right.square")
+                        .font(.system(size: 10, weight: .bold))
+                    Text("Open full app")
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                }
+                .foregroundStyle(.white.opacity(0.55))
+            }
         }
     }
 
