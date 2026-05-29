@@ -119,6 +119,7 @@ private struct Content: View {
                     replayShot: replayShot,
                     opponentBowColorHex: match.player(at: match.currentShooter.opponent).bowColorHex,
                     opponentFletchingColorRaw: match.player(at: match.currentShooter.opponent).fletchingColorRaw,
+                    onReplayReleaseSFX: { audio.playRelease() },
                     onReplayDone: { replayShot = nil }
                 )
                 .ignoresSafeArea()
@@ -145,10 +146,14 @@ private struct Content: View {
                 }
 
                 if let replay = replayShot {
+                    let opp = match.player(at: match.currentShooter.opponent)
                     InMessageReplayBanner(
-                        opponentName: match.player(at: match.currentShooter.opponent).displayName,
+                        opponentName: opp.displayName,
                         score: replay.score,
-                        opponentTint: Color(UIColor(hex: match.player(at: match.currentShooter.opponent).bowColorHex))
+                        // Tint follows the FletchingColor pick, not
+                        // the slot-default bowColorHex — same fix
+                        // as the main-app GameView.
+                        opponentTint: (FletchingColor(rawValue: opp.fletchingColorRaw) ?? .white).swiftUIColor
                     )
                     .allowsHitTesting(false)
                     .transition(.identity)
@@ -202,15 +207,14 @@ private struct Content: View {
         displayLink = InMessageDisplayLink { engine.tick() }
         resetNonce += 1
 
-        // Queue the opponent's previous arrow at this station for
-        // cinematic replay before the recipient draws their bow.
-        // Skipped in screenshot mode so capture frames stay
-        // deterministic.
+        // Queue the opponent's most-recent arrow for cinematic
+        // replay before the recipient draws. The replay may be at a
+        // different station — the coordinator handles the temporary
+        // station swap. Skipped in screenshot mode so capture frames
+        // stay deterministic.
         let oppSlot = match.currentShooter.opponent
         if IMessageScreenshotStub.current != .expandedGameplay,
-           let candidate = match.shotsByPlayer[oppSlot]?.last,
-           candidate.endIndex == match.endIndex,
-           candidate.arrowIndex == match.arrowIndex {
+           let candidate = match.shotsByPlayer[oppSlot]?.last {
             replayShot = candidate
         } else {
             replayShot = nil
@@ -422,13 +426,16 @@ private struct InMessageReplayBanner: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 0)
+            RoundedRectangle(cornerRadius: DeviceScreenCorner.radius,
+                             style: .continuous)
                 .stroke(opponentTint.opacity(pulse ? 0.85 : 0.45), lineWidth: 5)
                 .ignoresSafeArea()
                 .animation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true),
                            value: pulse)
 
-            VStack {
+            VStack(spacing: 0) {
+                Spacer().frame(height: 95)
+                let ribbonText = opponentTint.bestReadableForeground
                 HStack(spacing: 10) {
                     Image(systemName: "play.rectangle.fill")
                         .font(.system(size: 18, weight: .bold))
@@ -438,7 +445,7 @@ private struct InMessageReplayBanner: View {
                             .tracking(1.5)
                         Text("Score: \(scoreLabel)")
                             .font(.system(size: 13, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.9))
+                            .foregroundStyle(ribbonText.opacity(0.9))
                     }
                     Spacer()
                 }
@@ -450,8 +457,9 @@ private struct InMessageReplayBanner: View {
                         startPoint: .leading, endPoint: .trailing
                     )
                 )
-                .foregroundStyle(.white)
-                .padding(.top, 36)
+                .foregroundStyle(ribbonText)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .padding(.horizontal, 10)
 
                 Spacer()
 
@@ -468,7 +476,7 @@ private struct InMessageReplayBanner: View {
                 .background(Color.black.opacity(0.7))
                 .clipShape(Capsule())
                 .overlay(Capsule().stroke(opponentTint.opacity(0.8), lineWidth: 1.2))
-                .padding(.bottom, 90)
+                .padding(.bottom, 130)
             }
         }
         .onAppear { pulse = true }

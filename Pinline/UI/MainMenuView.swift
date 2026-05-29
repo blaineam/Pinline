@@ -355,36 +355,59 @@ private struct TargetModePicker: View {
                 .font(.caption2.bold())
                 .tracking(2)
                 .foregroundStyle(.white.opacity(0.55))
-            HStack(spacing: 8) {
-                ForEach(TargetMode.allCases, id: \.self) { mode in
-                    Button {
-                        haptics.uiTick()
-                        selection = mode
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: icon(for: mode))
-                                .font(.callout.bold())
-                            Text(mode.displayName)
-                                .font(.subheadline.bold())
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(TargetMode.allCases, id: \.self) { mode in
+                        Button {
+                            haptics.uiTick()
+                            selection = mode
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: icon(for: mode))
+                                    .font(.callout.bold())
+                                Text(mode.displayName)
+                                    .font(.subheadline.bold())
+                            }
+                            .padding(.horizontal, 18)
+                            .frame(height: 40)
+                            .background(
+                                selection == mode
+                                    ? AnyShapeStyle(LinearGradient(
+                                        colors: [accent, accent.opacity(0.7)],
+                                        startPoint: .leading, endPoint: .trailing
+                                      ))
+                                    : AnyShapeStyle(Color.white.opacity(0.08))
+                            )
+                            .foregroundColor(selection == mode ? .black : .white)
+                            .clipShape(Capsule())
+                            .overlay(
+                                Capsule()
+                                    .stroke(selection == mode ? accent : .clear, lineWidth: 1.5)
+                            )
                         }
-                        .frame(maxWidth: .infinity, minHeight: 40)
-                        .background(
-                            selection == mode
-                                ? AnyShapeStyle(LinearGradient(
-                                    colors: [accent, accent.opacity(0.7)],
-                                    startPoint: .leading, endPoint: .trailing
-                                  ))
-                                : AnyShapeStyle(Color.white.opacity(0.08))
-                        )
-                        .foregroundColor(selection == mode ? .black : .white)
-                        .clipShape(Capsule())
-                        .overlay(
-                            Capsule()
-                                .stroke(selection == mode ? accent : .clear, lineWidth: 1.5)
-                        )
                     }
+                    .padding(.horizontal, 4)
                 }
             }
+            // Explicit height + mask — same fix as Ridgeshot's
+            // picker. Frame pins the geometry so `.mask` doesn't
+            // deadlock the layout pass; mask fades the content
+            // itself to transparent at the edges, so the menu's
+            // dusk-sky atmospheric background shows through and
+            // there's no hardcoded edge colour to mismatch.
+            .frame(height: 52)
+            .mask(
+                LinearGradient(
+                    gradient: Gradient(stops: [
+                        .init(color: .clear, location: 0.0),
+                        .init(color: .black, location: 0.05),
+                        .init(color: .black, location: 0.95),
+                        .init(color: .clear, location: 1.0)
+                    ]),
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+            )
         }
     }
 

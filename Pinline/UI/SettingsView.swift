@@ -26,17 +26,36 @@ struct SettingsView: View {
                     .pickerStyle(.segmented)
                 }
                 Section {
-                    Picker("Fletching", selection: $fletchingColor) {
-                        ForEach(FletchingColor.allCases) { c in
-                            Label(c.displayName, systemImage: "circle.fill")
-                                .foregroundStyle(c.swiftUIColor)
-                                .tag(c.rawValue)
+                    // **Custom navigation-link picker.** SwiftUI's
+                    // default `Picker` collapses each row to plain
+                    // text on the inline menu style, dropping the
+                    // colour swatch we set via `foregroundStyle` on
+                    // the Label icon — so only the few colours whose
+                    // names matched a system tint (amber, green)
+                    // appeared coloured. This NavigationLink + List
+                    // version renders the picker rows ourselves so
+                    // EVERY colour shows its actual shade, and the
+                    // selected row in Settings also shows the
+                    // current swatch beside the name.
+                    NavigationLink {
+                        FletchingColorPickerList(selection: $fletchingColor)
+                    } label: {
+                        HStack {
+                            Text("Fletching")
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            let current = FletchingColor(rawValue: fletchingColor) ?? .white
+                            Image(systemName: "circle.fill")
+                                .foregroundStyle(current.swiftUIColor)
+                                .shadow(color: .black.opacity(0.15), radius: 1)
+                            Text(current.displayName)
+                                .foregroundStyle(.secondary)
                         }
                     }
                 } header: {
                     Text("Arrow")
                 } footer: {
-                    Text("Colour of the cock vane on your arrow. The two hen vanes stay white per archery convention so you can index the nock by feel.")
+                    Text("Colour of the vanes on your arrow — applied to all three so the in-flight arrow reads as your colour at any angle.")
                         .font(.footnote)
                 }
                 Section("Sound") {
@@ -73,5 +92,45 @@ struct SettingsView: View {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
         let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
         return "\(v) (\(b))"
+    }
+}
+
+/// Destination list for the `Fletching` setting. Each row is a full
+/// HStack with a coloured swatch + name + checkmark so every option
+/// renders its actual shade — not just the first couple whose names
+/// happened to match a system tint, which was the user-visible bug
+/// in the inline picker.
+private struct FletchingColorPickerList: View {
+    @Binding var selection: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        List {
+            ForEach(FletchingColor.allCases) { c in
+                Button {
+                    selection = c.rawValue
+                    dismiss()
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "circle.fill")
+                            .font(.title3)
+                            .foregroundStyle(c.swiftUIColor)
+                            .shadow(color: .black.opacity(0.15), radius: 1)
+                        Text(c.displayName)
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        if selection == c.rawValue {
+                            Image(systemName: "checkmark")
+                                .foregroundStyle(.tint)
+                                .fontWeight(.semibold)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .navigationTitle("Fletching")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

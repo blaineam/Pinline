@@ -53,26 +53,34 @@ private struct PlayerScoreChip: View {
     @Environment(\.horizontalSizeClass) private var hSizeClass
     private var isWide: Bool { hSizeClass == .regular }
 
-    /// Per-player bow colour, used to tint name + avatar so the user
-    /// reads "this is my chip, this is theirs" at a glance — matches
-    /// the in-flight arrow and bow visuals.
+    /// Per-player **fletching** colour — the swatch the user actually
+    /// picks in Settings, and what the cock-vane on every arrow
+    /// renders in. Earlier this used `bowColorHex` which defaulted
+    /// per-slot and didn't reflect the user's stored pick, so the
+    /// HUD never matched the colour they'd actually chosen.
     private var playerTint: Color {
-        Color(UIColor(hex: player.bowColorHex))
+        FletchingColor(rawValue: player.fletchingColorRaw)?.swiftUIColor ?? .white
     }
 
     var body: some View {
         VStack(spacing: isWide ? 6 : 4) {
+            // **Always tinted with the player's chosen colour.** Earlier
+            // builds switched avatar + name to orange when this chip
+            // belonged to the active shooter, which was visually
+            // confusing — players couldn't tell whose chip was whose
+            // because the colour kept flipping mid-match. Active-turn
+            // cue moved to the border + glow only.
             Image(systemName: player.avatarSymbol)
                 .font(isWide ? .title : .title3)
-                .foregroundStyle(isShooter ? .orange : playerTint)
+                .foregroundStyle(playerTint)
             Text(player.displayName)
                 .font((isWide ? Font.subheadline : Font.footnote).bold())
                 .lineLimit(1)
-                .foregroundStyle(isShooter ? .orange : playerTint)
+                .foregroundStyle(playerTint)
             Text("\(score)")
                 .font(.system(size: isWide ? 38 : 28, weight: .black, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(isShooter ? .orange : .white)
+                .foregroundStyle(.white)
         }
         .padding(.vertical, isWide ? 14 : 10)
         .padding(.horizontal, isWide ? 12 : 8)
@@ -84,11 +92,16 @@ private struct PlayerScoreChip: View {
         // the destination view was composing).
         .background(Color.black.opacity(0.55))
         .clipShape(RoundedRectangle(cornerRadius: 16))
+        // Active-turn cue: thick orange border + glow on the
+        // shooter, thin subtle border in the player's own tint
+        // otherwise.
         .overlay(
             RoundedRectangle(cornerRadius: 16)
-                .stroke(isShooter ? Color.orange : playerTint.opacity(0.6), lineWidth: 2.5)
+                .stroke(isShooter ? Color.orange : playerTint.opacity(0.4),
+                        lineWidth: isShooter ? 3.5 : 1.5)
         )
-        .shadow(color: .black.opacity(0.3), radius: 6, y: 2)
+        .shadow(color: isShooter ? Color.orange.opacity(0.55) : .black.opacity(0.3),
+                radius: isShooter ? 10 : 6, y: 2)
     }
 }
 

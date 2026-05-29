@@ -43,6 +43,12 @@ final class GameSession: ObservableObject {
     /// Held strongly through the entire `.game` route so GameView can call
     /// `endTurn` on it after each arrow. Nil for local / iMessage matches.
     var currentGKMatch: GKTurnBasedMatch?
+    /// True iff the app was launched with `-pinlineScreenshotRoute`
+    /// (i.e. the App Store capture script is running). Used to
+    /// suppress the opponent-shot replay in gameplay routes so the
+    /// capture lands on the intended UI state (mid-match HUD)
+    /// instead of the WATCHING banner.
+    var isScreenshotMode: Bool = false
 
     /// Local preference for what kind of targets new matches use. Saved to
     /// UserDefaults so it sticks across launches; the actual mode of an
@@ -274,6 +280,12 @@ final class GameSession: ObservableObject {
     /// caller can set it once via `-pinlineScreenshotRoute <name>` launch
     /// argument and we pick it up at bootstrap time.
     private func applyScreenshotRoute(_ name: String) {
+        // Mark the session as screenshot-driven for ANY route — the
+        // GameView's replay queue checks this and skips queuing the
+        // opponent-shot cinematic so the capture lands on the
+        // intended UI state (mid-match HUD / results / etc.)
+        // instead of the WATCHING banner.
+        isScreenshotMode = true
         // Deterministic players so the framing reads the same across runs.
         let hero = Player(
             id: "screenshot.local",

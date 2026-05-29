@@ -110,17 +110,18 @@ private struct ScoreColumn: View {
     let score: Int
     let isWinner: Bool
 
-    /// Player's chosen bow colour (the closest customisable colour
-    /// Pinline currently surfaces — a fletching-colour picker is
-    /// coming) used to tint their avatar + name so the results
-    /// panel reads "your-colour vs their-colour" rather than two
-    /// anonymous white labels.
+    /// Player's chosen fletching colour — the same swatch the cock-
+    /// vane on their arrow renders in, so the results panel
+    /// matches what they saw flying through the air all match.
     private var playerTint: Color {
-        Color(UIColor(hex: player.bowColorHex))
+        FletchingColor(rawValue: player.fletchingColorRaw)?.swiftUIColor ?? .white
     }
 
     var body: some View {
         VStack(spacing: 4) {
+            // Avatar + name + score always render in the player's
+            // chosen colour. Winner indicator is a separate badge,
+            // not a foreground swap on the score.
             Image(systemName: player.avatarSymbol)
                 .font(.title)
                 .foregroundStyle(playerTint)
@@ -130,12 +131,18 @@ private struct ScoreColumn: View {
                 .foregroundStyle(playerTint)
             Text("\(score)")
                 .font(.system(size: 44, weight: .black, design: .rounded))
-                .foregroundStyle(isWinner ? .yellow : .white)
+                .foregroundStyle(playerTint)
+                .shadow(color: isWinner ? .yellow.opacity(0.55) : .clear, radius: 14)
             if isWinner {
                 Text("WINNER")
-                    .font(.system(size: 9, weight: .heavy, design: .rounded))
-                    .tracking(2)
-                    .foregroundStyle(.yellow.opacity(0.8))
+                    .font(.system(size: 10, weight: .heavy, design: .rounded))
+                    .tracking(2.5)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 3)
+                    .foregroundStyle(.black)
+                    .background(Color.yellow)
+                    .clipShape(Capsule())
+                    .padding(.top, 2)
             }
         }
     }

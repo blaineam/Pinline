@@ -40,6 +40,10 @@ struct ArcherySceneView: UIViewRepresentable {
     /// the replay so the opponent's colour preference shows on the
     /// in-flight arrow.
     let opponentFletchingColorRaw: String?
+    /// Called when the replay's arrow leaves the riser so the host
+    /// can play the bowstring/release SFX. Mirrors the live-shot
+    /// `startBulletFlight` path.
+    let onReplayReleaseSFX: (() -> Void)?
     let onReplayDone: () -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -104,7 +108,13 @@ struct ArcherySceneView: UIViewRepresentable {
         // ArcheryScene was freezing the device because of trees/grass/mountain
         // allocation cost. Theme/timeOfDay/weather are locked at build time —
         // DeterministicRange picks one per match so the data matches.
-        if context.coordinator.needsStationUpdate(for: engine.station) {
+        //
+        // Skipped while a replay is in flight — the replay path
+        // temporarily swaps the scene to the opponent's prior station
+        // and this tick would otherwise snap the scene back mid-
+        // cinematic.
+        if !context.coordinator.isReplaying,
+           context.coordinator.needsStationUpdate(for: engine.station) {
             context.coordinator.applyStationUpdate(for: engine.station)
         }
 
@@ -136,10 +146,15 @@ struct ArcherySceneView: UIViewRepresentable {
            !context.coordinator.didFire,
            !context.coordinator.inFollowCam {
             context.coordinator.replayedShotId = replay.id
-            context.coordinator.replayOpponentShot(replay,
-                                                   opponentBowColorHex: oppBow,
-                                                   opponentFletchingColorRaw: opponentFletchingColorRaw ?? "white",
-                                                   onDone: onReplayDone)
+            context.coordinator.replayOpponentShot(
+                replay,
+                opponentBowColorHex: oppBow,
+                opponentFletchingColorRaw: opponentFletchingColorRaw ?? "white",
+                currentStation: engine.station,
+                onReleaseSFX: onReplayReleaseSFX,
+                onImpactSFX: onImpactSFX,
+                onDone: onReplayDone
+            )
         }
     }
 
@@ -173,6 +188,11 @@ struct ArcherySceneView: UIViewRepresentable {
         /// avoid re-triggering the same replay on every SwiftUI update
         /// tick while the host's state still references it.
         var replayedShotId: UUID?
+        /// True while the Coordinator is mid-replay (including any
+        /// temporary station swap). The updateUIView gate checks this
+        /// so SwiftUI ticks don't tear the swap out before the
+        /// cinematic finishes.
+        var isReplaying: Bool = false
 
         init(station: ShotStation, onImpactSFX: ((Int) -> Void)?, onArrowLanded: @escaping () -> Void) {
             self.onImpactSFX = onImpactSFX
@@ -370,6 +390,9 @@ struct ArcherySceneView: UIViewRepresentable {
         func replayOpponentShot(_ shot: Shot,
                                 opponentBowColorHex: String,
                                 opponentFletchingColorRaw: String = "white",
+                                currentStation: ShotStation,
+                                onReleaseSFX: (() -> Void)?,
+                                onImpactSFX: ((Int) -> Void)?,
                                 onDone: @escaping () -> Void) {
             let traj = ArrowPhysics.trajectory(
                 aimOffset: shot.aimOffset,
@@ -381,7 +404,22 @@ struct ArcherySceneView: UIViewRepresentable {
             let physicalFlight = shot.station.distanceMeters / ArrowPhysics.launchSpeed
             let flightDuration = physicalFlight * 1.8
 
+            // Mark replay state BEFORE swapping stations so the
+            // SwiftUI updateUIView gate skips the station-snap-back.
+            isReplaying = true
             inFollowCam = true
+
+            // **Temporary station swap.** The opponent's shot may
+            // have been at a different distance/target/wind — we push
+            // the scene there so the cinematic plays at the right
+            // ballistics, then restore the current station before
+            // the live shot.
+            let stationChanged = (shot.station != currentStation)
+            if stationChanged {
+                scene.updateForStation(shot.station)
+                station = shot.station
+            }
+
             // Capture the active shooter's colours so we can restore
             // them after the replay. We DON'T invalidate the
             // `lastApplied*` caches — that would cause the SwiftUI-
@@ -393,10 +431,20 @@ struct ArcherySceneView: UIViewRepresentable {
             let oppFletching = FletchingColor(rawValue: opponentFletchingColorRaw) ?? .white
             scene.setFletchingColor(oppFletching.uiColor)
 
+            // Replay SFX — bowstring release on launch, impact at
+            // landing. Mirrors the live-shot audio flow so the
+            // cinematic actually sounds like a shot.
+            onReleaseSFX?()
+            let impactSFX = onImpactSFX
+            let shotScore = shot.score
+            let impactCallback: (() -> Void)? = {
+                impactSFX?(shotScore)
+            }
+
             scene.loose(trajectory: traj,
                         duration: flightDuration,
                         followCam: true,
-                        onImpact: nil) { [weak self] in
+                        onImpact: impactCallback) { [weak self] in
                 guard let self = self else { onDone(); return }
                 self.inFollowCam = false
                 // Restore the active shooter's colours before the
@@ -408,8 +456,17 @@ struct ArcherySceneView: UIViewRepresentable {
                    let restore = FletchingColor(rawValue: activeFletchingRaw) {
                     self.scene.setFletchingColor(restore.uiColor)
                 }
+                // Restore the live-turn station BEFORE clearing
+                // `isReplaying` so the SwiftUI updateUIView's
+                // station-swap gate sees the current station back in
+                // place and skips the second redundant call.
+                if stationChanged {
+                    self.scene.updateForStation(currentStation)
+                    self.station = currentStation
+                }
                 // Reset the bow rig so the next arrow is ready.
                 self.scene.reloadNextArrow()
+                self.isReplaying = false
                 onDone()
             }
         }

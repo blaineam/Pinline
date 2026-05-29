@@ -26,10 +26,15 @@ final class ArcheryScene: SCNScene {
     private let rangeMarkersGroup = SCNNode()   // re-built per shot, cheap (≤5 markers)
     private var targetFaceNode: SCNNode?         // replaced when target kind changes
     private var windFlagVisualNode: SCNNode?     // re-oriented when wind changes
-    /// Diffuse material on the flying arrow's cock vane (i=0). Saved
-    /// at build time so `setFletchingColor` can repaint the in-flight
-    /// vane mid-match without rebuilding the arrow node.
-    private var flyingArrowCockVaneMaterial: SCNMaterial?
+    /// Diffuse materials for the flying arrow's three vanes. Saved
+    /// at build time so `setFletchingColor` can repaint all three
+    /// mid-match without rebuilding the arrow node. Earlier this
+    /// only tracked the i=0 "cock vane" per archery convention,
+    /// but users couldn't tell which vane was "the cock vane" from
+    /// the in-flight perspective and the other two reading as
+    /// white looked broken — they expected the arrow's full
+    /// fletching to match their colour pick.
+    private var flyingArrowVaneMaterials: [SCNMaterial] = []
 
     /// The distance the heavy scenery (trees, mountains, grass) was built for.
     /// Always the match's MAX possible station distance so longer shots don't
@@ -690,20 +695,21 @@ final class ArcheryScene: SCNScene {
         headNode.eulerAngles.x = -Float.pi / 2
         flyingArrow.addChildNode(headNode)
 
-        // Fletching — at the back end of the shaft. The "cock vane"
-        // (i=0) takes the player's preferred fletching colour and is
-        // tracked via `flyingArrowCockVaneMaterial` so we can repaint
-        // it mid-match without rebuilding the arrow node. The other
-        // two hen vanes stay white (the traditional archery
-        // convention — cock vane in colour, hen vanes white, so the
-        // archer can index the nock by feel).
+        // Fletching — at the back end of the shaft. **All three vanes
+        // take the player's chosen fletching colour** (not just the
+        // cock vane). The classic archery convention paints the cock
+        // vane a distinct colour and leaves the two hen vanes white
+        // so the archer can index the nock by feel, but in the game
+        // there's no felt nock — players index visually — and seeing
+        // their picked colour on the in-flight arrow was what they
+        // expected.
+        flyingArrowVaneMaterials.removeAll()
         for i in 0..<3 {
             let vane = SCNPlane(width: 0.018, height: 0.06)
-            let isCockVane = (i == 0)
-            let mat = MaterialMaker.lambert(color: isCockVane ? palette.accent : .white)
+            let mat = MaterialMaker.lambert(color: palette.accent)
             mat.isDoubleSided = true
             vane.materials = [mat]
-            if isCockVane { flyingArrowCockVaneMaterial = mat }
+            flyingArrowVaneMaterials.append(mat)
             let vaneNode = SCNNode(geometry: vane)
             vaneNode.position = SCNVector3(0, 0, 0.68)
             vaneNode.eulerAngles.z = Float(i) * (2 * Float.pi / 3)
@@ -1004,15 +1010,17 @@ final class ArcheryScene: SCNScene {
         rig.setBowColor(color)
     }
 
-    /// Set the cock-vane (fletching) colour on BOTH the nocked-arrow
-    /// (rig) and the flying-arrow (scene) so the current shooter's
-    /// pick is visible during aim AND the cinematic follow-cam. The
-    /// rig + scene each cache the relevant material reference at
-    /// build time so this is a one-property write per side — no
-    /// node-tree walk.
+    /// Set the fletching colour on every vane (all three) of BOTH
+    /// the nocked-arrow (rig) and the flying-arrow (scene) so the
+    /// current shooter's pick is visible during aim AND the
+    /// cinematic follow-cam. Rig + scene each cache their three
+    /// vane materials at build time so this is three property
+    /// writes per side — no node-tree walk.
     func setFletchingColor(_ color: UIColor) {
         rig.setFletchingColor(color)
-        flyingArrowCockVaneMaterial?.diffuse.contents = color
+        for mat in flyingArrowVaneMaterials {
+            mat.diffuse.contents = color
+        }
     }
 }
 

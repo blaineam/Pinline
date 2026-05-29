@@ -73,6 +73,7 @@ struct GameView: View {
                     replayShot: replayShot,
                     opponentBowColorHex: match.player(at: match.currentShooter.opponent).bowColorHex,
                     opponentFletchingColorRaw: match.player(at: match.currentShooter.opponent).fletchingColorRaw,
+                    onReplayReleaseSFX: { [weak audio = audio] in audio?.playRelease() },
                     onReplayDone: {
                         if let r = replayShot { replayedShotIDs.insert(r.id) }
                         replayShot = nil
@@ -120,10 +121,20 @@ struct GameView: View {
                 }
 
                 if let replay = replayShot {
+                    let opp = match.player(at: match.currentShooter.opponent)
                     OpponentReplayBanner(
-                        opponentName: match.player(at: match.currentShooter.opponent).displayName,
+                        opponentName: opp.displayName,
                         score: replay.score,
-                        opponentTint: Color(UIColor(hex: match.player(at: match.currentShooter.opponent).bowColorHex))
+                        // **Banner border tint comes from the
+                        // FletchingColor (the user's actual pick),
+                        // not the slot-default bowColorHex.** Earlier
+                        // this used bowColorHex which always reads
+                        // as red for slot 1 and blue for slot 2
+                        // regardless of either player's preference,
+                        // so the border read as "wrong colour" the
+                        // moment a player customised their
+                        // fletching.
+                        opponentTint: (FletchingColor(rawValue: opp.fletchingColorRaw) ?? .white).swiftUIColor
                     )
                     .allowsHitTesting(false)
                     .transition(.identity)
@@ -361,19 +372,18 @@ struct GameView: View {
         displayLink = DisplayLinkBridge { engine.tick() }
         resetNonce += 1
 
-        // Queue the opponent's previous arrow at this station for
-        // cinematic replay before the local player draws their bow.
-        // Only triggers when the opponent's last arrow was at the SAME
-        // station — i.e. the local player is the SECOND shooter at
-        // this (endIndex, arrowIndex). In the current alternating-shot
-        // rules that's always one of the two players per station; the
-        // other player's setupNextShot finds no matching shot and
-        // skips.
+        // Queue the opponent's most-recent arrow for cinematic
+        // replay before the local player draws. The replay used to
+        // gate on station match — only the second shooter per arrow
+        // index saw a replay — but the user wanted BOTH players to
+        // see their opponent's previous turn. The coordinator
+        // handles temporarily swapping the scene to the replayed
+        // shot's station before playing the cinematic, then restores
+        // the current station before the live shot.
         let oppSlot = match.currentShooter.opponent
         if let candidate = match.shotsByPlayer[oppSlot]?.last,
-           candidate.endIndex == match.endIndex,
-           candidate.arrowIndex == match.arrowIndex,
-           !replayedShotIDs.contains(candidate.id) {
+           !replayedShotIDs.contains(candidate.id),
+           !session.isScreenshotMode {
             replayShot = candidate
         } else {
             replayShot = nil
@@ -737,13 +747,25 @@ struct OpponentReplayBanner: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 0)
+            // Corner radius matches the device screen so the border
+            // hugs the rounded edge instead of having its square
+            // corners cropped by the display mask.
+            RoundedRectangle(cornerRadius: DeviceScreenCorner.radius,
+                             style: .continuous)
                 .stroke(opponentTint.opacity(pulse ? 0.85 : 0.45), lineWidth: 6)
                 .ignoresSafeArea()
                 .animation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true),
                            value: pulse)
 
-            VStack {
+            VStack(spacing: 0) {
+                // Push past the top-row HUD (PlayerScoreChip + EndPill)
+                // so the ribbon sits in a dedicated band.
+                Spacer().frame(height: 130)
+                // Black or white text picked dynamically so the
+                // ribbon stays readable on any opponent tint — white
+                // fletching would otherwise produce invisible
+                // white-on-white text.
+                let ribbonText = opponentTint.bestReadableForeground
                 HStack(spacing: 12) {
                     Image(systemName: "play.rectangle.fill")
                         .font(.system(size: 22, weight: .bold))
@@ -751,10 +773,10 @@ struct OpponentReplayBanner: View {
                         Text("REPLAY — \(opponentName.uppercased())'S LAST SHOT")
                             .font(.system(size: 12, weight: .heavy, design: .rounded))
                             .tracking(2)
-                            .foregroundStyle(.white)
+                            .foregroundStyle(ribbonText)
                         Text("Score: \(scoreLabel)")
                             .font(.system(size: 14, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.85))
+                            .foregroundStyle(ribbonText.opacity(0.85))
                     }
                     Spacer()
                 }
@@ -766,14 +788,21 @@ struct OpponentReplayBanner: View {
                         startPoint: .leading, endPoint: .trailing
                     )
                 )
-                .foregroundStyle(.white)
-                .overlay(alignment: .bottom) {
-                    Rectangle().fill(Color.white.opacity(0.2)).frame(height: 1)
-                }
-                .padding(.top, 50)
+                .foregroundStyle(ribbonText)
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+                .padding(.horizontal, 12)
 
                 Spacer()
 
+                // **"Watching" pill rendered DOWN where the aim
+                // bar normally sits.** Earlier it floated at
+                // `.bottom, 160` which on iPhone overlapped the
+                // StationInfoCard / WindReadout chips (target
+                // details + wind speed) — the user explicitly asked
+                // to move it out of that band. The BowControlOverlay
+                // hides itself during replay so the bottom of the
+                // screen is empty and the perfect home for this
+                // status pill.
                 HStack(spacing: 10) {
                     Image(systemName: "eye.fill")
                         .font(.system(size: 14, weight: .bold))
@@ -787,7 +816,7 @@ struct OpponentReplayBanner: View {
                 .background(Color.black.opacity(0.7))
                 .clipShape(Capsule())
                 .overlay(Capsule().stroke(opponentTint.opacity(0.8), lineWidth: 1.5))
-                .padding(.bottom, 110)
+                .padding(.bottom, 28)
             }
         }
         .onAppear { pulse = true }
@@ -943,16 +972,19 @@ struct HandoffOverlay: View {
                     .foregroundStyle(.white.opacity(0.7))
 
                 // Big avatar circle in the next shooter's bow color so the
-                // user sees at a glance whose turn it is.
+                // user sees at a glance whose turn it is. Avatar
+                // foreground picks black or white dynamically against
+                // the bow colour so light hues don't produce
+                // invisible white-on-white avatars.
+                let bowColor = Color(uiColor: UIColor(hex: player.bowColorHex))
                 ZStack {
                     Circle()
-                        .fill(Color(uiColor: UIColor(hex: player.bowColorHex)))
+                        .fill(bowColor)
                         .frame(width: 132, height: 132)
-                        .shadow(color: Color(uiColor: UIColor(hex: player.bowColorHex)).opacity(0.55),
-                                radius: 28)
+                        .shadow(color: bowColor.opacity(0.55), radius: 28)
                     Image(systemName: player.avatarSymbol)
                         .font(.system(size: 70, weight: .black))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(bowColor.bestReadableForeground)
                 }
                 .scaleEffect(pulse)
                 // Removed .repeatForever pulse animation — SwiftUI's

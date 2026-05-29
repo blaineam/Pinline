@@ -68,10 +68,10 @@ final class FirstPersonRig {
     /// Materials whose diffuse colour gets replaced when the active player's bow colour
     /// changes (riser + limbs only — string, cams, grip stay constant).
     private var customColorMaterials: [SCNMaterial] = []
-    /// Diffuse material on the nocked arrow's cock vane (i=0). Saved
-    /// at build time so `setFletchingColor` can repaint just that
-    /// vane mid-match without rebuilding the arrow node.
-    private var nockedArrowCockVaneMaterial: SCNMaterial?
+    /// Diffuse materials on the nocked arrow's three vanes. Saved
+    /// at build time so `setFletchingColor` can repaint all three
+    /// mid-match without rebuilding the arrow node.
+    private var nockedArrowVaneMaterials: [SCNMaterial] = []
 
     /// Recolour the riser + limbs to the active player's preferred colour.
     func setBowColor(_ color: UIColor) {
@@ -80,10 +80,12 @@ final class FirstPersonRig {
         }
     }
 
-    /// Recolour the cock vane on the nocked arrow. The other two hen
-    /// vanes stay white per archery convention.
+    /// Recolour all three vanes on the nocked arrow to the active
+    /// shooter's preferred colour.
     func setFletchingColor(_ color: UIColor) {
-        nockedArrowCockVaneMaterial?.diffuse.contents = color
+        for mat in nockedArrowVaneMaterials {
+            mat.diffuse.contents = color
+        }
     }
 
     func setDrawProgress(_ progress: CGFloat) {
@@ -424,13 +426,17 @@ final class FirstPersonRig {
         headNode.eulerAngles.x = -Float.pi / 2
         nockedArrow.addChildNode(headNode)
 
+        // All three vanes take the player's chosen fletching colour.
+        // See the matching block in `ArcheryScene.buildFlyingArrow`
+        // for the rationale (no felt-nock indexing in-game; users
+        // expected the whole fletching to match their pick).
+        nockedArrowVaneMaterials.removeAll()
         for i in 0..<3 {
             let vane = SCNPlane(width: 0.018, height: 0.06)
-            let isCockVane = (i == 0)
-            let mat = MaterialMaker.lambert(color: isCockVane ? palette.accent : .white)
+            let mat = MaterialMaker.lambert(color: palette.accent)
             mat.isDoubleSided = true
             vane.materials = [mat]
-            if isCockVane { nockedArrowCockVaneMaterial = mat }
+            nockedArrowVaneMaterials.append(mat)
             let vaneNode = SCNNode(geometry: vane)
             vaneNode.position = SCNVector3(0, 0, 0.30)
             vaneNode.eulerAngles.z = Float(i) * (2 * Float.pi / 3)
