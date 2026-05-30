@@ -9,12 +9,18 @@ final class ProceduralMusicPlayer {
     private let mixer: AVAudioMixerNode
     private let engine: AVAudioEngine
     private var started = false
+    /// Format the player was CONNECTED with at init. Buffers must be
+    /// synthesised at this exact format — the engine's live `outputFormat`
+    /// can drift after audio-route changes (headphones, AirPlay, simulator)
+    /// while the connection format stays fixed until the graph is rebuilt.
+    private let connectionFormat: AVAudioFormat
 
     init(engine: AVAudioEngine, mixer: AVAudioMixerNode) {
         self.engine = engine
         self.mixer = mixer
         engine.attach(player)
         let format = engine.outputNode.outputFormat(forBus: 0)
+        self.connectionFormat = format
         engine.connect(player, to: mixer, format: format)
         player.volume = 0.18
     }
@@ -22,12 +28,15 @@ final class ProceduralMusicPlayer {
     func start() {
         guard !started else { return }
         started = true
-        // Start the player immediately (silent) and generate the first buffer
-        // off-main. Without this, the main thread blocks for ~half a second
-        // synthesising 24s of audio at app launch — which audibly stutters all
-        // other audio, including launch sounds and SFX.
-        player.play()
-        scheduleNextLoop()
+        // Schedule the first buffer BEFORE play(). An earlier shape (play()
+        // first, schedule async) raised an NSException from
+        // AVAudioPlayerNodeImpl::StartImpl when the user tapped Rematch / Main
+        // menu in ResultsView after the audio session had been quietly
+        // suspended between matches — engine.isRunning still reported true but
+        // the underlying audio unit wasn't playable, and play() on an empty
+        // node tipped it into a hard exception. Queueing a buffer first puts
+        // the node in a known-playable state before play() fires.
+        scheduleNextLoop(playOnSchedule: true)
     }
 
     func stop() {
@@ -35,8 +44,10 @@ final class ProceduralMusicPlayer {
         player.stop()
     }
 
-    private func scheduleNextLoop() {
-        let format = engine.outputNode.outputFormat(forBus: 0)
+    private func scheduleNextLoop(playOnSchedule: Bool = false) {
+        // Always synth at the CONNECTION format — never re-read the engine's
+        // live output format here. See `connectionFormat`.
+        let format = connectionFormat
         // Synthesise on a background queue (.utility — low priority, doesn't
         // compete with audio thread). When done, hop back to main and schedule.
         DispatchQueue.global(qos: .utility).async { [weak self] in
@@ -44,11 +55,23 @@ final class ProceduralMusicPlayer {
             let buffer = Self.generateLoop(format: format, durationSeconds: 24)
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.started else { return }
+                // Belt-and-braces: skip this loop if the buffer's format
+                // somehow doesn't match the player's connection format.
+                guard buffer.format.sampleRate == format.sampleRate,
+                      buffer.format.channelCount == format.channelCount else {
+                    return
+                }
                 self.player.scheduleBuffer(buffer, at: nil, options: []) { [weak self] in
                     DispatchQueue.main.async {
                         guard let self, self.started else { return }
                         self.scheduleNextLoop()
                     }
+                }
+                // Only call play() after a buffer has been queued — and only
+                // when the engine is genuinely running. Both guards together
+                // prevent the StartImpl NSException.
+                if playOnSchedule, self.engine.isRunning, !self.player.isPlaying {
+                    self.player.play()
                 }
             }
         }

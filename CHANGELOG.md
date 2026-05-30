@@ -5,9 +5,20 @@ All notable changes to Pinline will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.0] — 2026-05-28
+## [1.0.0] — 2026-05-30
 
-Initial App Store release.
+Initial App Store release. Build 14 supersedes the developer-rejected build 13.
+
+### Fixed (build 14)
+
+- **Crash on Rematch / Main menu after a finished match.** Tapping either
+  button in `ResultsView` could raise an `NSException` out of
+  `AVAudioPlayerNodeImpl::StartImpl` — `AVAudioPlayerNode.play()` was being
+  called before any buffer had been scheduled, and the `.ambient`
+  `AVAudioSession` could be quietly suspended between matches, leaving the
+  audio unit unplayable. `ProceduralMusicPlayer.start()` now schedules its
+  first buffer before calling `play()`, and `AudioManager.startAmbient()`
+  re-activates the audio session before kicking the player back on.
 
 ### Added
 
