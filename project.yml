@@ -119,6 +119,23 @@ targets:
           touch "$DERIVED_FILE_DIR/strip-xattrs.stamp"
           true
 
+  # UI test target that drives the Messages app to capture App Store
+  # screenshots of the Pinline iMessage extension. Each scene is selected by
+  # the `pinlineIMessageScreenshotMode` default (set externally per run) and
+  # the desired output name via the PINLINE_SCENE env var; the test navigates
+  # Messages to the Pinline app and saves a full-screen XCTAttachment.
+  PinlineScreenshotUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: PinlineScreenshotUITests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.blainemiller.pinline.ScreenshotUITests
+        TEST_TARGET_NAME: Pinline
+    dependencies:
+      - target: Pinline
+
 schemes:
   Pinline:
     build:
@@ -128,6 +145,8 @@ schemes:
       config: Debug
     test:
       config: Debug
+      targets:
+        - PinlineScreenshotUITests
     profile:
       config: Release
     analyze:
