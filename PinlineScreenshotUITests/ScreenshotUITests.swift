@@ -63,6 +63,9 @@ final class ScreenshotUITests: XCTestCase {
         // Let the extension activate, read the screenshot mode, and render or
         // insert its bubble.
         sleep(5)
-        snap("imessage")
+        snap("imessage")   // attachment fallback (often black when headless)
+        // HOLD so the capture script can grab the fully-expanded frame headlessly
+        // via `simctl io screenshot` (reliable, unlike XCUIScreen when headless).
+        sleep(30)
     }
 }

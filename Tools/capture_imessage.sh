@@ -42,47 +42,44 @@ OUT_DIR="$PROJECT_ROOT/screenshots"
 
 xcodegen generate >/dev/null 2>&1 || true
 
-run_test() {  # udid derived out
-    local udid="$1" derived="$2" result="$3"
-    rm -rf "$result"
-    xcodebuild test -project "$PROJECT" -scheme "$SCHEME" -sdk iphonesimulator \
-        -destination "platform=iOS Simulator,id=$udid" \
-        -only-testing:"$TEST_ID" -derivedDataPath "$derived" \
-        -resultBundlePath "$result" CODE_SIGNING_ALLOWED=NO >/dev/null 2>&1
-}
+DERIVED_SHARED="$PROJECT_ROOT/.build-screenshots-imsg"
 
-export_shot() {  # result outpng
-    local result="$1" out="$2" att; att="${result%.xcresult}-att"
-    rm -rf "$att"
-    xcrun xcresulttool export attachments --path "$result" --output-path "$att" >/dev/null 2>&1
-    local big; big=$(ls -S "$att"/* 2>/dev/null | grep -vE "manifest|\.txt|\.mp4" | head -1)
-    [ -n "$big" ] || return 1
-    mkdir -p "$(dirname "$out")"; cp "$big" "$out"
+# The test navigates Messages, opens the Pinline app, and HOLDS ~30s. We sample
+# the hold window with `simctl io screenshot` (works headless, unlike the
+# XCUIScreen attachment which returns black) and keep the richest frame.
+run_and_grab() {  # udid out
+    local udid="$1" out="$2"
+    xcodebuild test-without-building -project "$PROJECT" -scheme "$SCHEME" \
+        -destination "platform=iOS Simulator,id=$udid" \
+        -only-testing:"$TEST_ID" -derivedDataPath "$DERIVED_SHARED" \
+        CODE_SIGNING_ALLOWED=NO >/dev/null 2>&1 &
+    local testpid=$! got=1
+    cap_grab_best "$udid" "$out" 14 30 2 && got=0
+    kill "$testpid" >/dev/null 2>&1 || true
+    wait "$testpid" 2>/dev/null || true
+    return $got
 }
 
 for entry in "${DEVICES[@]}"; do
     DEVICE_NAME="${entry%%:*}"; KEY="${entry##*:}"; DEVICE_OUT="$OUT_DIR/$KEY"
-    DERIVED="$PROJECT_ROOT/.build-screenshots-$KEY"
     rm -rf "$DEVICE_OUT"
-    echo ""; echo "==> $DEVICE_NAME"
-    UDID="$(cap_resolve_udid "$DEVICE_NAME")"; echo "  UDID: $UDID"
+    echo ""; echo "==> $DEVICE_NAME (real Messages app)"
+    UDID="${IMSG_UDID:-$(cap_resolve_udid "$DEVICE_NAME")}"; echo "  UDID: $UDID"
     cap_boot "$UDID"
-    cap_clean_statusbar "$UDID"
-    xcrun simctl openurl "$UDID" "sms:+18885551212" >/dev/null 2>&1 || true
-    sleep 2
-
+    cap_clean_statusbar "$UDID" || true
+    echo "  building test bundle…"
+    xcodebuild build-for-testing -project "$PROJECT" -scheme "$SCHEME" \
+        -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$DERIVED_SHARED" \
+        CODE_SIGNING_ALLOWED=NO >/dev/null 2>&1 || { echo "  !! test build failed"; continue; }
     for sc in "${SCENES[@]}"; do
         name="${sc%%:*}"; mode="${sc##*:}"
         echo "  → $name ($mode)"
         xcrun simctl spawn "$UDID" defaults write "$EXT_BUNDLE" pinlineIMessageScreenshotMode -string "$mode" >/dev/null 2>&1
-        RESULT="$DERIVED/imsg-$name.xcresult"
-        # one retry on flake
-        if ! run_test "$UDID" "$DERIVED" "$RESULT"; then
-            echo "    (retry)"; run_test "$UDID" "$DERIVED" "$RESULT" || true
-        fi
-        export_shot "$RESULT" "$DEVICE_OUT/$name.png" && echo "    saved" || echo "    !! no screenshot"
+        xcrun simctl openurl "$UDID" "sms:+18885551212" >/dev/null 2>&1 || true
+        run_and_grab "$UDID" "$DEVICE_OUT/$name.png" && echo "    saved" || echo "    !! capture weak"
     done
-    cap_clear_statusbar "$UDID"
+    xcrun simctl spawn "$UDID" defaults delete "$EXT_BUNDLE" pinlineIMessageScreenshotMode >/dev/null 2>&1 || true
+    cap_clear_statusbar "$UDID" || true
 done
 
 echo ""; echo "==> Done. iMessage screenshots in: $OUT_DIR"
