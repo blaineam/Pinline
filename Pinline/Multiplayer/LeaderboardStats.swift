@@ -70,8 +70,17 @@ struct LeaderboardStats {
     /// Returns the bag of values we want to submit to Game Center now so the
     /// caller (GameCenterManager.submitLeaderboardsForMatch) can fire them
     /// off in one place.
+    /// `countsForBestMatchScore` is false for SOLO rounds: a full solo
+    /// round's total isn't comparable to threshold-capped 1v1 match
+    /// scores, so solo never raises the stored best (the unchanged prior
+    /// best in the returned Submission is a harmless BEST_SCORE resubmit).
     @discardableResult
-    static func recordMatch(_ match: Match, wasLocalWin: Bool?, localPlayerId: String) -> Submission {
+    static func recordMatch(
+        _ match: Match,
+        wasLocalWin: Bool?,
+        localPlayerId: String,
+        countsForBestMatchScore: Bool = true
+    ) -> Submission {
         let defaults = UserDefaults.standard
         let localSlot = match.localPlayerSlot(matching: localPlayerId)
 
@@ -94,9 +103,9 @@ struct LeaderboardStats {
         let arrowCount = arrows.count
         let arrowsScoreSum = arrows.reduce(0) { $0 + $1.score }
 
-        // --- Best match score (single max ever) ---
+        // --- Best match score (single max ever; 1v1 only) ---
         let priorBest = defaults.integer(forKey: bestMatchScoreKey)
-        if matchScore > priorBest {
+        if countsForBestMatchScore, matchScore > priorBest {
             defaults.set(matchScore, forKey: bestMatchScoreKey)
         }
 

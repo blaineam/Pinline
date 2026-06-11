@@ -69,6 +69,24 @@ final class GameSession: ObservableObject {
     }
     @Published var blockedAnimalMatch: BlockedAnimalMatch?
 
+    /// Outcome of the most recently completed SOLO round — score, the
+    /// stored personal best after recording, and whether this round set
+    /// it. Published so ResultsView can render the solo summary. Nil
+    /// whenever the last completed match wasn't solo.
+    struct SoloResult: Equatable {
+        let score: Int
+        let best: Int
+        let isNewBest: Bool
+    }
+    @Published var lastSoloResult: SoloResult?
+
+    /// Local personal-best store for solo rounds, keyed per format +
+    /// target mode. Solo scores deliberately do NOT feed the Game Center
+    /// single-match-score leaderboard: 1v1 matches end early at the win
+    /// threshold so their totals top out just past it, while a solo round
+    /// plays the full arrow count — the scores aren't comparable.
+    private let soloBests = SoloPersonalBests(keyPrefix: "pinline.solo.personalBest")
+
     /// Local preference for what kind of targets new matches use. Saved to
     /// UserDefaults so it sticks across launches; the actual mode of an
     /// in-flight match lives on `Match.targetMode` so both clients agree.
@@ -169,6 +187,27 @@ final class GameSession: ObservableObject {
         route = .game(match)
     }
 
+    /// Start a single-player SOLO round: one local shooter, the same
+    /// formats and deterministic station rotation as any match (run
+    /// through the age gate like every other seeding path), no opponent,
+    /// no networking. Completion records a local personal best per
+    /// format + target mode.
+    func startSoloMatch(format: MatchFormat) {
+        var p1 = localPlayer
+        let color = FletchingColor.current()
+        p1.fletchingColorRaw = color.rawValue
+        p1.bowColorHex = color.bowColorHex
+        let match = Match(
+            format: format,
+            player1: p1,
+            player2: .soloGhost,
+            targetMode: effectiveTargetMode
+        )
+        matchOrigin = .local
+        currentGKMatch = nil
+        route = .game(match)
+    }
+
     func startOnlineMatch(format: MatchFormat) async {
         do {
             let match = try await gameCenter.findMatch(format: format, localPlayer: localPlayer, targetMode: effectiveTargetMode)
@@ -253,6 +292,36 @@ final class GameSession: ObservableObject {
         // closed out and any further updates from Game Center for this
         // match aren't actionable.
         currentGKMatch = nil
+
+        // SOLO round complete: record the local personal best and roll
+        // the round into the cumulative stats (arrows, bullseyes,
+        // average) — but NOT into best-match-score, whose Game Center
+        // board tracks threshold-capped 1v1 totals that a full solo
+        // round would dwarf. Wins/streak boards are online-only and
+        // untouched (wasLocalWin: nil).
+        if match.isSolo {
+            let score = match.score(for: .one)
+            let isNewBest = soloBests.record(
+                score: score, format: match.format, targetMode: match.targetMode)
+            lastSoloResult = SoloResult(
+                score: score,
+                best: soloBests.best(format: match.format, targetMode: match.targetMode) ?? score,
+                isNewBest: isNewBest
+            )
+            let localId = gameCenter.localPlayer?.id ?? localPlayer.id
+            let submission = LeaderboardStats.recordMatch(
+                match,
+                wasLocalWin: nil,
+                localPlayerId: localId,
+                countsForBestMatchScore: false
+            )
+            Task {
+                await gameCenter.submitMatchLeaderboards(submission)
+            }
+            route = .results(match)
+            return
+        }
+        lastSoloResult = nil
 
         // Roll the just-completed match into the persisted leaderboard
         // stats (best match score, total bullseyes, win streak, etc.) and
