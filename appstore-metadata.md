@@ -66,6 +66,16 @@ archery,bow,compound,target,olympic,1v1,turn,bowhunt,arrow,wind,sport,pvp,duel,i
 ## promotional_text
 Tap, hold, hold steady, loose. Read the wind. Pick the right pin. First to 30 wins — alone, online, or right inside iMessage with a friend.
 
+## whats_new
+Your iPad just got the full range.
+
+• iPad landscape — all four orientations now supported on iPad
+• Freely resizable on iPadOS — Split View, Stage Manager, and windowing
+• The main menu scrolls gracefully in small windows
+• Under-the-hood build improvements
+
+iPhone stays portrait-tuned, exactly as before. Aim true.
+
 ## marketing_url
 https://wemiller.com/apps/pinline/
 
