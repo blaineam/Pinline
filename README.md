@@ -39,13 +39,15 @@ that make compound-bow target archery actually fun:
   the wind, time-of-day lighting, and four scene themes (forest / alpine /
   coastal bluff / desert canyon).
 
-…and **three ways to compete:**
+…and **four ways to play:**
 
-1. **Pass-and-play.** Two shooters, one device. Per-arrow handoff in each
+1. **Solo round.** One shooter, full round, chasing a local personal best
+   per format + target style.
+2. **Pass-and-play.** Two shooters, one device. Per-arrow handoff in each
    player's bow colour.
-2. **iMessage.** Send a Pinline bubble. They open it, take one arrow, send the
+3. **iMessage.** Send a Pinline bubble. They open it, take one arrow, send the
    bubble back. Each turn = one arrow.
-3. **Game Center.** Asynchronous turn-based 1v1. Push notifications keep both
+4. **Game Center.** Asynchronous turn-based 1v1. Push notifications keep both
    sides in sync.
 
 ## Stack
@@ -179,6 +181,12 @@ Range** API (iOS 26.2+):
   unlocks animal content; any other bracket, declined sharing, or an OS
   without the API ⇒ animal targets don't exist (pickers, match seeding,
   auto-match pools, incoming bubbles — everything filters).
+- **Hidden entirely, never locked.** Non-verified users see NO trace of
+  animal modes — no locked/disabled picker entries. The single discovery
+  path for adults is Settings → **Age Verification** (visible only while
+  verification is possible; gone once verified), which runs the one-time
+  system age sheet — on success the 3D Animals mode simply appears in the
+  pickers.
 - `Pinline/AgeGateService` wraps the system request behind the
   `AgeRangeRequesting` protocol (mock-injectable); the verdict is cached in
   the App Group per Apple's guidance, and the iMessage extension reads that

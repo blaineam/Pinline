@@ -6,7 +6,11 @@ struct SettingsView: View {
     @EnvironmentObject private var audio: AudioManager
     @EnvironmentObject private var haptics: HapticsManager
     @EnvironmentObject private var units: UnitsPreference
+    @EnvironmentObject private var ageGate: AgeGateService
     @Environment(\.dismiss) private var dismiss
+    /// True while the Declared Age Range sheet is up — disables the row
+    /// so a double-tap can't fire two overlapping system requests.
+    @State private var ageCheckRunning = false
 
     /// Persists in UserDefaults under `"pinline.fletchingColor"`, the
     /// same key `FletchingColor.current()` reads at match-creation /
@@ -64,6 +68,38 @@ struct SettingsView: View {
                 }
                 Section("Feel") {
                     Toggle("Haptics", isOn: $haptics.enabled)
+                }
+                // Age verification — the ONLY discovery affordance for the
+                // age-gated 3D animal targets. Gated content is hidden
+                // entirely elsewhere (no locked picker entries), so adults
+                // need this row to find + run the one-time Declared Age
+                // Range check. Visible only while verification is still
+                // possible (not yet verified, iOS 26.2+, no screenshot
+                // override); it disappears once verified and the animal
+                // mode simply appears in the target pickers.
+                if ageGate.canRequestVerification {
+                    Section {
+                        Button {
+                            haptics.uiSelect()
+                            ageCheckRunning = true
+                            Task {
+                                await ageGate.requestAdultVerification()
+                                ageCheckRunning = false
+                            }
+                        } label: {
+                            HStack {
+                                Label("Age Verification", systemImage: "person.badge.shield.checkmark")
+                                Spacer()
+                                if ageCheckRunning { ProgressView() }
+                            }
+                        }
+                        .disabled(ageCheckRunning)
+                    } header: {
+                        Text("Age Verification")
+                    } footer: {
+                        Text("Some target styles are 18+. Verify your age once with Apple's age check to add 3D animal targets to the target picker.")
+                            .font(.footnote)
+                    }
                 }
                 Section("Help") {
                     Button("Replay tutorial") {
