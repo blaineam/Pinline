@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.2.0] — Unreleased
 
+### Internal
+
+- **Coverage ratchet**: `scripts/coverage-check.sh` runs the hermetic
+  PinlineCore suite with code coverage and fails below `MIN_COVERAGE`
+  (77% of package Sources lines; the SwiftUI/SceneKit app shell is
+  explicitly out of scope — see the script header). Wired into the local
+  archive pipeline via `PREBUILD_CMD` in `.local-ci.conf`. Raise the
+  ratchet as coverage grows; never lower it.
+- **ShotEngine/SwayCalculator tests**: 5 hermetic tests for the live shot
+  loop (sway anchor band, clamp/finiteness through overdraw, draw-state
+  machine, full draw→release cycle) — PinlineCore Sources coverage rose
+  from 52% to 78%.
+
 ### Added
 
 - **Age-gated 3D animal targets (Declared Age Range).** The hunting-style
