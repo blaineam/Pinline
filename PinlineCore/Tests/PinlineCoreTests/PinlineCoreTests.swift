@@ -23,16 +23,36 @@ final class PinlineCoreTests: XCTestCase {
         XCTAssertEqual(Scoring.animalScore(hitRadiusMeters: r, target: .foamElk), 0)
     }
 
-    func testPhysicsCorrectPinHitsCenterInCalm() {
-        // True distance 30m, choose 30yd pin (~27.4m), no wind → expect near-bullseye
+    /// Continuous bow-angle model: the bow is calibrated against the fixed
+    /// 40yd baseline, so a zero-aim shot in calm wind lands dead-centre at
+    /// the baseline distance — and at any other distance the player must
+    /// compensate by the documented (g/2v²)·d·(40yd_m − d) drop differential.
+    /// (Earlier versions of this test assumed the pre-1.0 pin-snapping model
+    /// where `chosenPinYards` re-zeroed the trajectory; that parameter is now
+    /// deliberately ignored by `computeHit`.)
+    func testPhysicsBaselineDistanceHitsCenterInCalm() {
         let calm = Wind(headingRadians: 0, speedMetersPerSecond: 0)
+        let baseline = 40.0 * 0.9144 // 40yd baseline in metres
         let hit = ArrowPhysics.computeHit(
             aimOffset: AimOffset(xMeters: 0, yMeters: 0),
-            chosenPinYards: 30,
-            targetDistanceMeters: 27.43,
+            chosenPinYards: 40,
+            targetDistanceMeters: baseline,
             wind: calm
         )
-        XCTAssertLessThan(hit.radiusMeters, 0.05) // within 5 cm
+        XCTAssertLessThan(hit.radiusMeters, 0.001) // exact at the baseline
+
+        // Off-baseline: compensating the aim by the documented drop
+        // differential must bring the arrow back to centre.
+        let d = 27.43
+        let coeff = ArrowPhysics.gravity / (2 * ArrowPhysics.launchSpeed * ArrowPhysics.launchSpeed)
+        let compensation = coeff * d * (baseline - d)
+        let compensated = ArrowPhysics.computeHit(
+            aimOffset: AimOffset(xMeters: 0, yMeters: -compensation),
+            chosenPinYards: 30,
+            targetDistanceMeters: d,
+            wind: calm
+        )
+        XCTAssertLessThan(compensated.radiusMeters, 0.001)
     }
 
     func testPhysicsCrosswindPushesArrow() {
@@ -86,14 +106,23 @@ final class PinlineCoreTests: XCTestCase {
         XCTAssertEqual(Double(last.y), hit.yMeters, accuracy: 0.001, "trajectory end y \(last.y) != computed hit \(hit.yMeters)")
     }
 
-    /// A focused shot at default pin distance in calm wind hits ≥9.
+    /// A focused (correctly compensated) shot in calm wind scores ≥9 at a
+    /// short station. Under the continuous bow-angle model "focused" means
+    /// the player aligned the right pin — i.e. aim.y cancels the drop
+    /// differential between the station distance and the 40yd baseline.
+    /// (Zero-aim at 20yd is intentionally HIGH by ~21cm — that's the skill
+    /// mechanic — so the old zero-aim expectation of ≥9 was a test bug.)
     func testFocusedShotInCalmWindHitsHighScore() {
         let calm = Wind(headingRadians: 0, speedMetersPerSecond: 0)
-        // 20yd pin → 18.29m. Shoot at 20yd target.
+        let d = 18.29 // 20yd station
+        let baseline = 40.0 * 0.9144
+        let coeff = ArrowPhysics.gravity / (2 * ArrowPhysics.launchSpeed * ArrowPhysics.launchSpeed)
+        let compensation = coeff * d * (baseline - d)
+        // A real player lands within ~±2cm of the perfect pin alignment.
         let hit = ArrowPhysics.computeHit(
-            aimOffset: AimOffset(xMeters: 0, yMeters: 0),
+            aimOffset: AimOffset(xMeters: 0.01, yMeters: -compensation + 0.02),
             chosenPinYards: 20,
-            targetDistanceMeters: 18.29,
+            targetDistanceMeters: d,
             wind: calm
         )
         let score = Scoring.olympicScore(hitRadiusMeters: hit.radiusMeters)
