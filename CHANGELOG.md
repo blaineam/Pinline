@@ -5,6 +5,17 @@ All notable changes to Pinline will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] — 2026-06-10
+
+### Added
+
+- **iPad landscape support.** The iPad build now supports all four
+  orientations (`UISupportedInterfaceOrientations~ipad`); previously iPad was
+  locked to portrait like iPhone. The SceneKit camera's vertical FOV keeps the
+  peep-sight aperture and follow-cam tuning valid in landscape — verified
+  in-game on the iPad Pro 13" simulator (menu, range, full-draw sight view).
+  iPhone remains portrait-only.
+
 ## [1.0.0] — 2026-05-30
 
 Initial App Store release. Build 14 supersedes the developer-rejected build 13.

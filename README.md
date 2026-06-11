@@ -59,6 +59,7 @@ that make compound-bow target archery actually fun:
 | iMessage | Messages app extension with App Group shared storage for round-trip turn submission |
 | Haptics | `UINotificationFeedbackGenerator` throughout the draw / release cycle |
 | Project | XcodeGen (`project.yml`) — regenerable; entitlements + Info.plist tracked in-repo |
+| Devices | Universal iPhone + iPad — iPhone portrait-only, iPad all four orientations |
 
 ## Project Layout
 

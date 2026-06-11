@@ -159,7 +159,7 @@ Welcome to Pinline 1.0.
 • Pass-and-play, iMessage, and Game Center turn-based 1v1
 • Atmospheric SceneKit range — four themes, four times of day, three weather
 • Global wins leaderboard on Game Center
-• iPhone + iPad universal, portrait, no ads, no tracking
+• iPhone + iPad universal (iPad rotates to landscape), no ads, no tracking
 
 Aim true.
 ```
