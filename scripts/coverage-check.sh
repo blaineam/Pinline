@@ -25,8 +25,9 @@
 set -euo pipefail
 
 # ── The ratchet. Only raise, never lower. ──
-# Measured 77.5% Sources coverage on 2026-06-11 (after ShotEngine/Sway tests).
-MIN_COVERAGE="${MIN_COVERAGE:-77}"
+# Measured 81.3% Sources coverage on 2026-06-11 (after ScenePhaseGate +
+# solo-mode + age-gate-policy tests).
+MIN_COVERAGE="${MIN_COVERAGE:-80}"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PKG="$ROOT/PinlineCore"
