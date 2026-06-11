@@ -17,6 +17,9 @@ final class GameCenterManager: ObservableObject {
     static let bullseyesLeaderboardID    = "pinline.global.bullseyes"
     static let streakLeaderboardID       = "pinline.global.streak"
     static let avgScoreLeaderboardID     = "pinline.global.avgScore"
+    /// Universal solo-round board (gating + score mapping live in
+    /// PinlineCore.SoloLeaderboard so they're hermetically testable).
+    static let soloBestRoundLeaderboardID = SoloLeaderboard.boardID
 
     @Published var isAuthenticated = false
     @Published var localPlayer: Player?
@@ -289,6 +292,27 @@ final class GameCenterManager: ObservableObject {
                 )
             } catch {
                 // Per-leaderboard failures are non-fatal — telemetry only.
+            }
+        }
+    }
+
+    /// Submit a completed SOLO round's full-round total to the universal
+    /// solo board. All gating (solo? complete? eligible target mode?
+    /// authenticated?) lives in `SoloLeaderboard.submit` — unauthenticated
+    /// players and animal-mode rounds are skipped silently, and the local
+    /// `SoloPersonalBests` store keeps working offline either way. The
+    /// board is BEST_SCORE so resubmitting lower totals is harmless.
+    func submitSoloRound(_ match: Match) async {
+        await SoloLeaderboard.submit(match: match, isAuthenticated: isAuthenticated) { boardID, score in
+            do {
+                try await GKLeaderboard.submitScore(
+                    score,
+                    context: 0,
+                    player: GKLocalPlayer.local,
+                    leaderboardIDs: [boardID]
+                )
+            } catch {
+                // Telemetry only; ignore submission failures.
             }
         }
     }

@@ -1,0 +1,11 @@
+{
+  "locale": "en-US",
+  "leaderboards": [
+    { "id": "pinline.global.wins",      "referenceName": "Global Wins",           "name": "Global Wins",           "formatter": "INTEGER", "sort": "DESC" },
+    { "id": "pinline.global.highScore", "referenceName": "Highest Match Score",   "name": "Highest Match Score",   "formatter": "INTEGER", "sort": "DESC" },
+    { "id": "pinline.global.bullseyes", "referenceName": "Bullseye Count",        "name": "Bullseye Count",        "formatter": "INTEGER", "sort": "DESC" },
+    { "id": "pinline.global.streak",    "referenceName": "Online Win Streak",     "name": "Online Win Streak",     "formatter": "INTEGER", "sort": "DESC" },
+    { "id": "pinline.global.avgScore",  "referenceName": "Average Score (×100)",  "name": "Average Score (×100)",  "formatter": "INTEGER", "sort": "DESC" },
+    { "id": "pinline.solo.bestRound",   "referenceName": "Solo Best Round",       "name": "Solo Best Round",       "formatter": "INTEGER", "sort": "DESC" }
+  ]
+}

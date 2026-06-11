@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.2.0] — Unreleased
 
+### Added (build 19)
+
+- **Solo Game Center leaderboard.** One universal public board,
+  `pinline.solo.bestRound` ("Solo Best Round", best full-round total,
+  INTEGER/DESC) — created in App Store Connect via `rocket gc` from the
+  new `AppStore/gamecenter.json` (which now mirrors all five live
+  cumulative boards too). On finishing a solo round signed into Game
+  Center, the round total submits automatically; the solo results screen
+  gains a "View Leaderboard" button (`GKAccessPoint.trigger(leaderboardID:)`
+  on iOS 18+, classic GC view controller fallback on iOS 17). Deliberately
+  ONE board, not per-target-mode: a mode-specific public board would
+  advertise the age-gated 3D-Animals content. And because animal arrows
+  score on the IBO 11-point scale (Olympic is 0–10), animal rounds don't
+  post at all — they'd outscale Olympic rounds *and* leak mode by score
+  shape; they keep their local personal bests. Gating + score mapping
+  live in `PinlineCore.SoloLeaderboard` with hermetic tests (auth gating
+  via mock submitter, board-id constant, full-round score mapping); local
+  `SoloPersonalBests` and the cumulative `pinline.global.*` boards are
+  unchanged.
+
 ### Fixed (build 18)
 
 - **Age verification failed on device — missing Declared Age Range

@@ -317,6 +317,9 @@ final class GameSession: ObservableObject {
             )
             Task {
                 await gameCenter.submitMatchLeaderboards(submission)
+                // Dedicated SOLO board: full-round total. Gated inside
+                // (auth + eligible target mode) — see SoloLeaderboard.
+                await gameCenter.submitSoloRound(match)
             }
             route = .results(match)
             return

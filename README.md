@@ -168,9 +168,18 @@ main app back to the iMessage extension so the round-trip closes.
 
 ## Game Center Setup
 
-The leaderboard ID `pinline.global.wins` must be registered in App Store
-Connect → Game Center → Leaderboards before `submitWin()` will succeed. One
-integer leaderboard, descending sort, score format "integer", larger is better.
+Leaderboards are defined in `AppStore/gamecenter.json` and synced to App
+Store Connect with `rocket gc Pinline` (idempotent — creates whatever's
+missing). All boards are integer, descending, BEST_SCORE:
+
+| Vendor ID | What it tracks |
+|---|---|
+| `pinline.global.wins` | Online wins (running counter) |
+| `pinline.global.highScore` | Highest 1v1 match score |
+| `pinline.global.bullseyes` | Cumulative bullseye count |
+| `pinline.global.streak` | Best online win streak |
+| `pinline.global.avgScore` | Average arrow score ×100 |
+| `pinline.solo.bestRound` | Best full SOLO round total — Olympic mode only: animal rounds score on the IBO 11-point scale (≠ Olympic 0–10) and the mode is age-gated, so they keep local personal bests instead (`PinlineCore.SoloLeaderboard`) |
 
 ## Age Gate (3D Animal Targets)
 
