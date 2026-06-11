@@ -60,4 +60,16 @@ public struct Player: Codable, Sendable, Equatable, Identifiable {
         avatarSymbol: "person.crop.circle.fill.badge.checkmark",
         bowColorHex: "2E63C8"  // blue
     )
+
+    /// Sentinel for the unused second slot of a SOLO match. Solo rounds
+    /// reuse the full Match/MatchEngine machinery with one local shooter:
+    /// `MatchEngine` never advances the turn to this slot and the UI
+    /// renders single-player HUD/results when `match.isSolo`. Never sent
+    /// over Game Center or iMessage — solo matches are device-local.
+    public static let soloGhost = Player(
+        id: "local.solo",
+        displayName: "Solo",
+        avatarSymbol: "person.fill",
+        bowColorHex: "2E63C8"
+    )
 }
