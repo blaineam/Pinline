@@ -67,14 +67,16 @@ archery,bow,compound,target,olympic,1v1,turn,bowhunt,arrow,wind,sport,pvp,duel,i
 Tap, hold, hold steady, loose. Read the wind. Pick the right pin. First to 30 wins — alone, online, or right inside iMessage with a friend.
 
 ## whats_new
-Your iPad just got the full range.
+• Solo Mode: Play against the computer with the same three formats and deterministic station rotation as a match.
+• Personal Best: Track your personal bests for each format.
+• Cumulative Stats: Track your total scores across all rounds.
 
-• iPad landscape — all four orientations now supported on iPad
-• Freely resizable on iPadOS — Split View, Stage Manager, and windowing
-• The main menu scrolls gracefully in small windows
-• Under-the-hood build improvements
+Content is now only shown when the user is of the appropriate age.
 
-iPhone stays portrait-tuned, exactly as before. Aim true.
+• Non-verified users see no trace of animal modes on any surface.
+• The one-time Declared Age Range check moved to a Settings → "Age Verification" row (visible only while verification is possible on iOS 26.2+; it disappears once verified, and 3D Animals then simply appears in the pickers).
+
+Stability and bug fixes.
 
 ## marketing_url
 https://wemiller.com/apps/pinline/
