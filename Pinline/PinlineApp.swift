@@ -1,5 +1,6 @@
 import SwiftUI
 import PinlineCore
+import MillerKit
 
 @main
 struct PinlineApp: App {
@@ -8,6 +9,8 @@ struct PinlineApp: App {
     @StateObject private var audio = AudioManager()
     @StateObject private var haptics = HapticsManager()
     @StateObject private var units = UnitsPreference()
+    // .game gates: 5 launches / 2 days / 5 completed matches.
+    @StateObject private var rating = RatingManager(gates: .game)
     /// Scene-phase gate for Game Center turn events: while the app isn't
     /// active, turn events are queued (never starting SceneKit replays or
     /// audio from the background) and flushed on the next activation.
@@ -21,6 +24,8 @@ struct PinlineApp: App {
                 .environmentObject(audio)
                 .environmentObject(haptics)
                 .environmentObject(units)
+                .environmentObject(rating)
+                .task { rating.recordLaunch() }
                 .preferredColorScheme(.dark)
                 .task {
                     MainThreadWatchdog.start()
