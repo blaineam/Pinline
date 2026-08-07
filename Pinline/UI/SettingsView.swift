@@ -1,4 +1,5 @@
 import SwiftUI
+import MillerKit
 import PinlineCore
 
 struct SettingsView: View {
@@ -113,6 +114,8 @@ struct SettingsView: View {
                     Link("Support", destination: URL(string: "https://pinline.app/support")!)
                     Link("Privacy", destination: URL(string: "https://pinline.app/privacy")!)
                 }
+
+                LoveThisAppSection(app: .pinline)
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
