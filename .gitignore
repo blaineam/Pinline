@@ -21,3 +21,16 @@ Package.resolved
 *.ipa
 *.xcarchive
 .build-screenshots-*/
+
+# Xcode Cloud runs with automatic SwiftPM resolution disabled and needs the
+# workspace Package.resolved checked in. Negation chain (last rules win, and
+# git must be allowed to descend into each parent dir):
+!Pinline.xcodeproj/
+Pinline.xcodeproj/*
+!Pinline.xcodeproj/project.xcworkspace/
+Pinline.xcodeproj/project.xcworkspace/*
+!Pinline.xcodeproj/project.xcworkspace/xcshareddata/
+Pinline.xcodeproj/project.xcworkspace/xcshareddata/*
+!Pinline.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+Pinline.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/*
+!Pinline.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved

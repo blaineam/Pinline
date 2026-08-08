@@ -67,16 +67,14 @@ archery,bow,compound,target,olympic,1v1,turn,bowhunt,arrow,wind,sport,pvp,duel,i
 Tap, hold, hold steady, loose. Read the wind. Pick the right pin. First to 30 wins — alone, online, or right inside iMessage with a friend.
 
 ## whats_new
-• Solo Mode: Play against the computer with the same three formats and deterministic station rotation as a match.
-• Personal Best: Track your personal bests for each format.
-• Cumulative Stats: Track your total scores across all rounds.
+NOW FULLY LOCALIZED IN 8 LANGUAGES.
 
-Content is now only shown when the user is of the appropriate age.
+Pinline now speaks your language: German, Spanish, French, Italian, Japanese, Korean, Portuguese (Brazil), and Simplified Chinese — the whole game, including the iMessage extension.
 
-• Non-verified users see no trace of animal modes on any surface.
-• The one-time Declared Age Range check moved to a Settings → "Age Verification" row (visible only while verification is possible on iOS 26.2+; it disappears once verified, and 3D Animals then simply appears in the pickers).
-
-Stability and bug fixes.
+Also in this update:
+• Game Center polish: leaderboards and achievements shine in every language.
+• The rating prompt now waits for a moment worth celebrating — never mid-round.
+• Stability and bug fixes.
 
 ## marketing_url
 https://wemiller.com/apps/pinline/
