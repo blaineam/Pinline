@@ -5,7 +5,7 @@
      source-hashes: name=71fc944b24d8 subtitle=6f4cf085af48 description=a41583b74813 keywords=b1331c182923 promotional_text=1e2c6239219a whats_new=3582ff4ca92f -->
 
 ## name
-Pinline
+Pinline 핀라인
 
 ## subtitle
 컴파운드 활 1대1 대결
