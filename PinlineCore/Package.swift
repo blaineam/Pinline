@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "PinlineCore",
+    defaultLocalization: "en",
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [
         .library(name: "PinlineCore", targets: ["PinlineCore"])
@@ -10,7 +11,8 @@ let package = Package(
     targets: [
         .target(
             name: "PinlineCore",
-            path: "Sources/PinlineCore"
+            path: "Sources/PinlineCore",
+            resources: [.process("Resources")]
         ),
         .testTarget(
             name: "PinlineCoreTests",

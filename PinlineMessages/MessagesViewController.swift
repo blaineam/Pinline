@@ -234,9 +234,9 @@ final class MessagesViewController: MSMessagesAppViewController {
             // matches use.
             let myId = activeConversation?.localParticipantIdentifier.uuidString
                 ?? UUID().uuidString
-            var me  = Player(id: myId, displayName: "You",
+            var me  = Player(id: myId, displayName: String(localized: "You"),
                              bowColorHex: "C03030")
-            var opp = Player(id: UUID().uuidString, displayName: "Challenger",
+            var opp = Player(id: UUID().uuidString, displayName: String(localized: "Challenger"),
                              bowColorHex: "2E63C8")
             // Stamp distinct fletching colours — sender uses their
             // SharedDefaults pick; opponent gets a randomised
@@ -418,11 +418,11 @@ final class MessagesViewController: MSMessagesAppViewController {
         let s2 = match.score(for: .two)
         switch match.outcome {
         case .player1Won, .player2Won:
-            return "Pinline · Final \(max(s1, s2)) – \(min(s1, s2))"
+            return String(localized: "Pinline · Final \(max(s1, s2)) – \(min(s1, s2))")
         case .tiedAwaitingShootOff:
-            return "Pinline · Sudden death (tied at \(s1))"
+            return String(localized: "Pinline · Sudden death (tied at \(s1))")
         case .inProgress:
-            return "Pinline · End \(match.endIndex + 1)/\(match.format.endsCount) · \(s1) – \(s2)"
+            return String(localized: "Pinline · End \(match.endIndex + 1)/\(match.format.endsCount) · \(s1) – \(s2)")
         }
     }
 
@@ -466,20 +466,20 @@ final class MessagesViewController: MSMessagesAppViewController {
         let s1 = match.score(for: .one)
         let s2 = match.score(for: .two)
         if match.isComplete {
-            layout.caption = "🏆 Pinline · \(match.format.displayName)"
+            layout.caption = String(localized: "🏆 Pinline · \(match.format.displayName)")
             switch match.outcome {
             case .player1Won, .player2Won:
-                layout.subcaption = "Final · \(max(s1, s2)) – \(min(s1, s2))"
+                layout.subcaption = String(localized: "Final · \(max(s1, s2)) – \(min(s1, s2))")
             case .tiedAwaitingShootOff:
-                layout.subcaption = "Sudden death · tied at \(s1)"
+                layout.subcaption = String(localized: "Sudden death · tied at \(s1)")
             case .inProgress:
                 layout.subcaption = ""
             }
-            layout.trailingCaption = "Final"
+            layout.trailingCaption = String(localized: "Final")
         } else {
-            layout.caption = "Pinline · \(match.format.displayName)"
+            layout.caption = String(localized: "Pinline · \(match.format.displayName)")
             layout.subcaption = "\(s1) — \(s2)"
-            layout.trailingCaption = "End \(match.endIndex + 1)/\(match.format.endsCount)"
+            layout.trailingCaption = String(localized: "End \(match.endIndex + 1)/\(match.format.endsCount)")
         }
         message.layout = layout
 

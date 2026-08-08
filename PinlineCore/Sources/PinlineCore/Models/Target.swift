@@ -9,11 +9,11 @@ public enum TargetKind: String, Codable, Sendable, CaseIterable {
 
     public var displayName: String {
         switch self {
-        case .olympic: return "Olympic 10-ring"
-        case .foamWhitetail: return "Whitetail Deer"
-        case .foamElk: return "Bull Elk"
-        case .foamTurkey: return "Wild Turkey"
-        case .foamBoar: return "Wild Boar"
+        case .olympic: return String(localized: "Olympic 10-ring", bundle: .module)
+        case .foamWhitetail: return String(localized: "Whitetail Deer", bundle: .module)
+        case .foamElk: return String(localized: "Bull Elk", bundle: .module)
+        case .foamTurkey: return String(localized: "Wild Turkey", bundle: .module)
+        case .foamBoar: return String(localized: "Wild Boar", bundle: .module)
         }
     }
 
@@ -62,8 +62,8 @@ public enum TargetMode: String, Codable, Sendable, CaseIterable {
 
     public var displayName: String {
         switch self {
-        case .olympic:     return "Olympic"
-        case .animalsOnly: return "3D Animals"
+        case .olympic:     return String(localized: "Olympic", bundle: .module)
+        case .animalsOnly: return String(localized: "3D Animals", bundle: .module)
         }
     }
 }
@@ -102,10 +102,10 @@ public enum SceneTheme: String, Codable, Sendable, CaseIterable {
 
     public var displayName: String {
         switch self {
-        case .alpineMeadow: return "Alpine Meadow"
-        case .desertCanyon: return "Desert Canyon"
-        case .forestClearing: return "Forest Clearing"
-        case .coastalBluff: return "Coastal Bluff"
+        case .alpineMeadow: return String(localized: "Alpine Meadow", bundle: .module)
+        case .desertCanyon: return String(localized: "Desert Canyon", bundle: .module)
+        case .forestClearing: return String(localized: "Forest Clearing", bundle: .module)
+        case .coastalBluff: return String(localized: "Coastal Bluff", bundle: .module)
         }
     }
 }
@@ -118,10 +118,10 @@ public enum TimeOfDay: String, Codable, Sendable, CaseIterable {
 
     public var displayName: String {
         switch self {
-        case .sunrise: return "Sunrise"
-        case .noon: return "Noon"
-        case .sunset: return "Sunset"
-        case .night: return "Night"
+        case .sunrise: return String(localized: "Sunrise", bundle: .module)
+        case .noon: return String(localized: "Noon", bundle: .module)
+        case .sunset: return String(localized: "Sunset", bundle: .module)
+        case .night: return String(localized: "Night", bundle: .module)
         }
     }
 }
@@ -133,9 +133,9 @@ public enum Weather: String, Codable, Sendable, CaseIterable {
 
     public var displayName: String {
         switch self {
-        case .clear: return "Clear"
-        case .rain: return "Rain"
-        case .snow: return "Snow"
+        case .clear: return String(localized: "Clear", bundle: .module)
+        case .rain: return String(localized: "Rain", bundle: .module)
+        case .snow: return String(localized: "Snow", bundle: .module)
         }
     }
 }
