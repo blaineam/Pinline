@@ -67,9 +67,11 @@ archery,bow,compound,target,olympic,1v1,turn,bowhunt,arrow,wind,sport,pvp,duel,i
 Tap, hold, hold steady, loose. Read the wind. Pick the right pin. First to 30 wins — alone, online, or right inside iMessage with a friend.
 
 ## whats_new
+Corrected the in-app Privacy Policy and Support links. Both rows in Settings pointed at pages that no longer existed, so neither one opened. They now reach the real privacy policy and a support mailbox that is actually read. Settings shows the correct version and build number again, too.
+
 NOW FULLY LOCALIZED IN 8 LANGUAGES.
 
-Pinline now speaks your language: German, Spanish, French, Italian, Japanese, Korean, Portuguese (Brazil), and Simplified Chinese — the whole game, including the iMessage extension.
+Pinline speaks your language: German, Spanish, French, Italian, Japanese, Korean, Portuguese (Brazil), and Simplified Chinese — the whole game, including the iMessage extension.
 
 Also in this update:
 • Game Center polish: leaderboards and achievements shine in every language.
