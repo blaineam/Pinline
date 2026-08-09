@@ -109,13 +109,14 @@ struct SettingsView: View {
                         dismiss()
                     }
                 }
-                Section("About") {
-                    LabeledContent("Version", value: Self.appVersion)
-                    Link("Support", destination: URL(string: "https://pinline.app/support")!)
-                    Link("Privacy", destination: URL(string: "https://pinline.app/privacy")!)
-                }
-
+                // Was a hand-rolled About block with `pinline.app/support` and
+                // `pinline.app/privacy` — neither host serves those paths, so
+                // both rows 404'd, and there was no way to actually write in.
+                // MillerKit owns all three now: one real inbox, the one privacy
+                // policy, and a version read from the app bundle.
+                SupportSection(app: .pinline)
                 LoveThisAppSection(app: .pinline)
+                AboutSection(app: .pinline)
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -144,11 +145,6 @@ struct SettingsView: View {
         }
     }
 
-    private static var appVersion: String {
-        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
-        let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
-        return "\(v) (\(b))"
-    }
 }
 
 /// Destination list for the `Fletching` setting. Each row is a full
