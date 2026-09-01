@@ -53,16 +53,7 @@ tiro com arco,arco,flecha,alvo,olímpico,duelo,pvp,1v1,esporte,pontaria,vento,ca
 Toque, segure, firme, solte. Leia o vento. Escolha o taco certo. Primeiro a 30 vence — sozinho, online ou no iMessage com um amigo.
 
 ## whats_new
-Corrigimos os links de Política de Privacidade e Suporte dentro do app. As duas opções nos Ajustes apontavam para páginas que não existiam mais e nenhuma delas abria. Agora elas levam à política de privacidade de verdade e a uma caixa de e-mail de suporte que é realmente lida. Os Ajustes também voltaram a mostrar a versão e o número de build corretos.
-
-AGORA TOTALMENTE LOCALIZADO EM 8 IDIOMAS.
-
-O Pinline fala a sua língua: alemão, espanhol, francês, italiano, japonês, coreano, português (Brasil) e chinês simplificado — o jogo inteiro, incluindo a extensão do iMessage.
-
-Também nesta atualização:
-• Game Center caprichado: placares e conquistas ficam impecáveis em todos os idiomas.
-• O pedido de avaliação agora espera um momento digno de comemoração — nunca no meio de uma rodada.
-• Estabilidade e correção de erros.
+Pequenas correções e melhorias internas.
 
 ## marketing_url
 https://wemiller.com/apps/pinline/

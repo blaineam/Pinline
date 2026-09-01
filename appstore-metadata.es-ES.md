@@ -53,16 +53,7 @@ tiro con arco,arco,flechas,diana,puntería,deporte,duelo,por turnos,multijugador
 Toca, mantén, afina y suelta. Lee el viento. Elige el palo. El primero en llegar a 30 gana: solo, en línea o con un amigo en iMessage.
 
 ## whats_new
-Se han corregido los enlaces de Política de Privacidad y Soporte dentro de la app. Ambas filas de Ajustes apuntaban a páginas que ya no existían, así que ninguna de las dos abría. Ahora llevan a la política de privacidad real y a un buzón de soporte que sí se lee. Además, Ajustes vuelve a mostrar el número de versión y de compilación correctos.
-
-YA DISPONIBLE EN 8 IDIOMAS.
-
-Pinline ya habla tu idioma: alemán, español, francés, italiano, japonés, coreano, portugués (Brasil) y chino simplificado. Todo el juego, incluida la extensión para iMessage.
-
-También en esta actualización:
-• Mejoras en Game Center: las clasificaciones y los logros lucen perfectos en todos los idiomas.
-• La solicitud de valoración ahora espera a un momento digno de celebrarse, nunca a mitad de una ronda.
-• Estabilidad y corrección de errores.
+Pequeñas correcciones y mejoras internas.
 
 ## marketing_url
 https://wemiller.com/apps/pinline/

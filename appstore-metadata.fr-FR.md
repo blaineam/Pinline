@@ -60,16 +60,7 @@ tir à l'arc,arc,archerie,cible,flèche,duel,sport,tournoi,précision,visée,arc
 Touchez, maintenez, stabilisez, lâchez. Lisez le vent. Choisissez le bon drapeau. Premier à 30 gagne — seul, en ligne ou dans iMessage avec un ami.
 
 ## whats_new
-Correction des liens Politique de confidentialité et Assistance dans l'app. Les deux lignes des Réglages pointaient vers des pages qui n'existaient plus et ne s'ouvraient donc pas. Elles mènent désormais à la véritable politique de confidentialité et à une boîte mail d'assistance réellement consultée. Les Réglages affichent également de nouveau le bon numéro de version et de build.
-
-DÉSORMAIS ENTIÈREMENT LOCALISÉ EN 8 LANGUES.
-
-Pinline parle votre langue : allemand, espagnol, français, italien, japonais, coréen, portugais (Brésil) et chinois simplifié — tout le jeu, y compris l'extension iMessage.
-
-Également dans cette mise à jour :
-• Game Center peaufiné : classements et succès s'affichent parfaitement dans toutes les langues.
-• L'invitation à noter l'app attend désormais un moment digne d'être célébré — jamais en pleine manche.
-• Stabilité et corrections de bugs.
+Petites corrections et améliorations internes.
 
 ## marketing_url
 https://wemiller.com/apps/pinline/

@@ -53,16 +53,7 @@ tiro con l'arco,arco,arco compound,bersaglio,duello,turni,frecce,vento,sport,pvp
 Tocca, tieni, resta fermo, rilascia. Leggi il vento. Scegli la buca giusta. Vince chi arriva a 30: da solo, online o in iMessage con un amico.
 
 ## whats_new
-Corretti i link a Informativa sulla privacy e Supporto nell'app. Entrambe le voci nelle Impostazioni rimandavano a pagine che non esistevano più e non si aprivano. Ora portano all'informativa sulla privacy corretta e a una casella di supporto che viene letta davvero. Anche il numero di versione e di build nelle Impostazioni torna a essere quello giusto.
-
-ORA COMPLETAMENTE LOCALIZZATO IN 8 LINGUE.
-
-Pinline parla la tua lingua: tedesco, spagnolo, francese, italiano, giapponese, coreano, portoghese (Brasile) e cinese semplificato — tutto il gioco, estensione per iMessage inclusa.
-
-Anche in questo aggiornamento:
-• Game Center più curato: classifiche e obiettivi brillano in ogni lingua.
-• La richiesta di valutazione ora aspetta un momento da festeggiare — mai a metà round.
-• Correzioni di bug e miglioramenti alla stabilità.
+Piccole correzioni e miglioramenti interni.
 
 ## marketing_url
 https://wemiller.com/apps/pinline/

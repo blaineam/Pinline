@@ -53,16 +53,7 @@ Bogenschießen,Bogen,Compound,Zielscheibe,olympisch,Duell,Pfeil,Wind,Sport,pvp,B
 Tippen, halten, ruhig zielen, loslassen. Wind lesen. Pin wählen. Wer zuerst 30 hat, gewinnt – allein, online oder direkt in iMessage.
 
 ## whats_new
-Die Links zu Datenschutzrichtlinie und Support in der App wurden korrigiert. Beide Einträge in den Einstellungen verwiesen auf Seiten, die es nicht mehr gab, sodass sich keiner von beiden öffnen ließ. Sie führen jetzt zur echten Datenschutzrichtlinie und zu einem Support-Postfach, das auch wirklich gelesen wird. Außerdem zeigen die Einstellungen wieder die richtige Versions- und Build-Nummer an.
-
-JETZT VOLLSTÄNDIG IN 8 SPRACHEN VERFÜGBAR.
-
-Pinline spricht deine Sprache: Deutsch, Spanisch, Französisch, Italienisch, Japanisch, Koreanisch, Portugiesisch (Brasilien) und vereinfachtes Chinesisch – das ganze Spiel, inklusive der iMessage-Erweiterung.
-
-Außerdem in diesem Update:
-• Game Center im Feinschliff: Bestenlisten und Erfolge glänzen in jeder Sprache.
-• Die Bewertungsanfrage wartet jetzt auf einen Moment, der Anlass zum Feiern gibt – nie mitten in einer Runde.
-• Stabilitätsverbesserungen und Fehlerbehebungen.
+Kleine Korrekturen und Verfeinerungen unter der Haube.
 
 ## marketing_url
 https://wemiller.com/apps/pinline/

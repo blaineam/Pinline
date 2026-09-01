@@ -174,11 +174,11 @@ capture_one_device() {
   # Localized hero captures (CAP_LOCALES=big8) for the OS 27 creative-asset
   # variants → $OUTDIR/<locale>/<label>-<slug>.png — MAIN-app scenes localize
   # with launch args (the iMessage frames stay English by decision).
-  if [[ "$label" == iphone* ]] && [ -n "$(cap_locales)" ]; then
+  if [ -n "$(cap_locales)" ]; then
     for LOCALE in $(cap_locales); do
       log "locale $LOCALE"
       mkdir -p "$OUTDIR/$LOCALE"
-      for pair in "02-gameplay-olympic|game-olympic" "03-gameplay-animals|game-animals"; do
+      for pair in "${SCENES[@]}"; do
         slug="${pair%%|*}"; route="${pair#*|}"
         xcrun simctl terminate "$udid" "$BUNDLE_ID" 2>/dev/null || true
         # shellcheck disable=SC2046
