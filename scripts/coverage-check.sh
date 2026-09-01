@@ -2,7 +2,7 @@
 #
 # Pinline app-logic coverage gate (ratchet).
 #
-# Runs the hermetic PinlineCore unit suite (`swift test --enable-code-coverage`
+# Runs the hermetic PinlineCore unit suite (`swift test --enable-code-coverage --build-path "$BUILD_PATH"`
 # — all of Pinline's game/scoring/model logic lives in the PinlineCore SPM
 # package; the app target is SwiftUI shell + SceneKit rendering with no unit
 # suite) and FAILS (exit 1) if Sources line coverage drops below MIN_COVERAGE.
@@ -24,6 +24,11 @@
 
 set -euo pipefail
 
+# SwiftPM build products OUT of the iCloud-synced tree: in-tree .build grows
+# resource-fork/Finder-info xattrs that make codesign refuse the test bundle
+# ("detritus not allowed") — the same trap as the DerivedData sweep.
+BUILD_PATH="${TMPDIR:-/tmp}/pinline-coverage-build"
+
 # ── The ratchet. Only raise, never lower. ──
 # Measured 81.3% Sources coverage on 2026-06-11 (after ScenePhaseGate +
 # solo-mode + age-gate-policy tests).
@@ -36,14 +41,14 @@ echo "=== Pinline (PinlineCore) coverage gate (min ${MIN_COVERAGE}%) ==="
 
 cd "$PKG"
 LOG="/tmp/pinlinecore-coverage-$$.log"
-if ! swift test --enable-code-coverage > "$LOG" 2>&1; then
+if ! swift test --enable-code-coverage --build-path "$BUILD_PATH" > "$LOG" 2>&1; then
     echo "  UNIT TESTS FAILED — log: $LOG"
     tail -30 "$LOG"
     exit 1
 fi
 echo "  unit suite passed."
 
-COV_JSON="$(swift test --show-codecov-path 2>/dev/null)"
+COV_JSON="$(swift test --show-codecov-path --build-path "$BUILD_PATH" 2>/dev/null)"
 if [ ! -f "$COV_JSON" ]; then
     echo "  coverage JSON not found at: $COV_JSON"
     exit 1
