@@ -64,7 +64,10 @@ public enum IMessageScreenshotStub {
             player1: you,
             player2: opp,
             targetMode: .olympic,
-            rangeSeed: 0xC0FFEE
+            // Seed 107: the station this match is on (end 4, arrow 1) is a
+            // daytime, clear Alpine Meadow. 0xC0FFEE rolled NIGHT, so the
+            // expanded-gameplay store frame was nearly black.
+            rangeSeed: 107
         )
         // Stuff some scored shots into both players so score(for:) returns
         // believable totals. We don't bother with real station/aimOffset/
