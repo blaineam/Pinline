@@ -235,7 +235,11 @@ private struct EndRow: View {
         let p1Arrows = arrows(for: .one)
         let p2Arrows = arrows(for: .two)
         HStack {
-            Text("End \(end + 1)").font(.caption.monospaced()).frame(width: 54, alignment: .leading)
+            // minWidth + fixedSize: "第1エンド" (ja) is wider than the English
+            // column and wrapped onto two lines at a fixed 54 pt.
+            Text("End \(end + 1)").font(.caption.monospaced())
+                .lineLimit(1).fixedSize()
+                .frame(minWidth: 54, alignment: .leading)
             HStack(spacing: 4) {
                 ForEach(p1Arrows.indices, id: \.self) { i in
                     Text("\(p1Arrows[i])").font(.caption2.monospaced())

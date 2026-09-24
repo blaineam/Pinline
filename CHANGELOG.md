@@ -28,6 +28,8 @@ Pinline now plays fully in your language.
 - **Catalog errors:** the Japanese "CHOOSE A FORMAT" heading was Cyrillic
   text; the weather "Clear" read as "erase" in French, Italian,
   Portuguese, Japanese and Chinese.
+- **Japanese results table:** the end labels ("第1エンド") wrapped onto two
+  lines in the fixed 54 pt column; the column now sizes to its label.
 - **iOS 27 age check:** `AgeRangeService.Error` gained `.invalidAccount`,
   `.declinedOnboarding` and `.network`; each now maps to the matching
   outcome instead of the generic fallback (and the build is warning-free

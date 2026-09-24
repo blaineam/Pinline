@@ -191,16 +191,16 @@ private struct Content: View {
             onAbort()
             return
         }
-        // Screenshot mode holds full draw for ten minutes instead of six
-        // seconds: under load the capture could land after the overdraw
-        // auto-release, and the store frame showed an empty range instead
-        // of the sight on the target.
+        // Screenshot mode holds a steady full draw for ten minutes instead
+        // of six seconds: under load the capture could land after the
+        // overdraw auto-release (an empty range), or after the sway had
+        // grown enough to carry the sight off screen.
         let engine = ShotEngine(
             station: station,
             endIndex: match.endIndex,
             arrowIndex: match.arrowIndex,
             config: IMessageScreenshotStub.current == .expandedGameplay
-                ? DrawConfig(holdToOverdraw: 600) : .default
+                ? DrawConfig(holdToOverdraw: 600, swayGrowthPerSecond: 0) : .default
         )
         shotEngine = engine
         lastShot = nil
