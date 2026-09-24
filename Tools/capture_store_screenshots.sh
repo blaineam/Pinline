@@ -28,6 +28,8 @@
 # Env:   CAP_LOCALES="en-US fr-FR"  (default: all 9 listing locales)
 #        CAP_SKIP_BUILD=1           (reuse the last build in $DD)
 #        CAP_ONLY=app|imessage      (one leg only)
+#        CAP_SCENES="02-gameplay"   (re-shoot just these files; the rest of
+#                                    each locale's set is kept)
 #
 # Every simulator this script boots is shut down on exit.
 
@@ -125,6 +127,35 @@ boot_wait() {
     fi
 }
 
+apply_capture_look() {  # udid — light mode + pinned status bar (lost on reboot)
+    local udid="$1" tz
+    xcrun simctl ui "$udid" appearance light
+    # An ISO time also pins the DATE the iPad status bar shows, and it
+    # renders in the locale's own format ("09:41", "Tue 1 Sep"). simctl
+    # accepts only the fractional-seconds, colon-offset form.
+    tz="$(date +%z | sed -E 's/(..)$/:\1/')"
+    xcrun simctl status_bar "$udid" override --time "2026-09-01T09:41:00.000$tz" \
+        --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active \
+        --cellularBars 4 --batteryState discharging --batteryLevel 100 >/dev/null
+}
+
+# Under heavy load a simulator occasionally tears down mid-run ("Domain is
+# tearing down"). Bring it back with the same look before retrying.
+ensure_booted() {
+    local udid="$1"
+    xcrun simctl list devices | grep -q "$udid) (Booted)" && return 0
+    log "simulator $udid is down — rebooting"
+    boot_wait "$udid"
+    apply_capture_look "$udid"
+    sleep 5
+}
+
+wanted() {  # file — is this scene selected by CAP_SCENES?
+    [ -z "${CAP_SCENES:-}" ] && return 0
+    case " $CAP_SCENES " in *" $1 "*) return 0 ;; esac
+    return 1
+}
+
 set_system_locale() {
     local udid="$1" loc="$2" lang lc
     lang="$(lang_of "$loc")"; lc="$(locale_of "$loc")"
@@ -134,14 +165,7 @@ set_system_locale() {
     boot_wait "$udid"
     local got; got="$(xcrun simctl spawn "$udid" defaults read -g AppleLanguages | tr -d ' \n()"')"
     [ "$got" = "$lang" ] || die "system language on $udid is '$got', wanted '$lang'"
-    xcrun simctl ui "$udid" appearance light
-    # An ISO time also pins the DATE the iPad status bar shows, and it
-    # renders in the locale's own format ("09:41", "Tue 1 Sep"). simctl
-    # accepts only the fractional-seconds, colon-offset form.
-    local tz; tz="$(date +%z | sed -E 's/(..)$/:\1/')"
-    xcrun simctl status_bar "$udid" override --time "2026-09-01T09:41:00.000$tz" \
-        --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active \
-        --cellularBars 4 --batteryState discharging --batteryLevel 100 >/dev/null
+    apply_capture_look "$udid"
     sleep 5
 }
 
@@ -156,15 +180,44 @@ is_blank() {  # png -> 0 when the frame is (nearly) one flat colour
     python3 -c "import sys; sys.exit(0 if float('$sd') < 0.03 else 1)"
 }
 
-# capture_stable udid out [tolerance-fraction]
+# has_sight_ring png — the lime peep-sight housing is on screen. The in-bubble
+# game's sight can vanish after several seconds of hold, which left the
+# 1.3.2 iMessage gameplay frames showing a bare target; gate on it.
+has_sight_ring() {
+    local frac
+    frac="$(magick "$1" -alpha off -fuzz 6% -fill black +opaque 'srgb(198,241,57)' \
+        -fill white -opaque 'srgb(198,241,57)' -colorspace gray -format '%[fx:mean]' info:)"
+    python3 -c "import sys; sys.exit(0 if float('$frac') > 0.005 else 1)"
+}
+
+# island_showing png — iPhone frame with the Dynamic Island drawn as a
+# black pill (a transient system activity; two 1.3.2 frames caught one).
+island_showing() {
+    local w frac
+    w="$(magick identify -format '%w' "$1")"
+    [ "$w" = "1320" ] || return 1
+    frac="$(magick "$1" -alpha off -crop 300x90+510+25 +repage -fuzz 4% -fill red -opaque black \
+        -fuzz 0 -fill black +opaque red -fill white -opaque red -colorspace gray -format '%[fx:mean]' info:)"
+    python3 -c "import sys; sys.exit(0 if float('$frac') > 0.3 else 1)"
+}
+
+# capture_stable udid out [tolerance-fraction] [require-ring]
+# Returns 1 (instead of aborting) when require-ring is set and the sight
+# never showed, so the caller can re-run the scene.
 # Keeps a frame only when two consecutive captures agree: byte-identical,
-# or (animated 3D scenes: swaying grass, drifting clouds, swaying trees — 1–6% of pixels; the HUD never moves, eyeball the contact sheet) differing in at
+# or (animated 3D scenes: swaying grass, drifting clouds, swaying trees — up to ~15% of an iPad frame; the HUD never moves, so eyeball the contact sheet) differing in at
 # most <tolerance> of their pixels. Aborts on blank frames.
 capture_stable() {
-    local udid="$1" out="$2" tol="${3:-0}" prev="" cur i diff total
+    local udid="$1" out="$2" tol="${3:-0}" ring="${4:-}" prev="" cur i diff total
     for i in 1 2 3 4 5 6 7 8; do
         cur="$WORK/cap-$i.png"
         shot "$udid" "$cur" || die "simctl screenshot failed ($out)"
+        if island_showing "$cur"; then
+            log "  Dynamic Island on screen"; prev=""; sleep 2; continue
+        fi
+        if [ -n "$ring" ] && ! has_sight_ring "$cur"; then
+            log "  no sight ring on screen"; prev=""; sleep 1; continue
+        fi
         if [ -n "$prev" ]; then
             if cmp -s "$prev" "$cur"; then
                 is_blank "$cur" && die "blank/splash frame for $out"
@@ -185,6 +238,7 @@ capture_stable() {
         prev="$cur"
         sleep 2
     done
+    [ -n "$ring" ] && return 1
     die "frame never settled for $out"
 }
 
@@ -206,11 +260,13 @@ capture_app_scenes() {  # udid key loc
     lang="$(lang_of "$loc")"; lc="$(locale_of "$loc")"
     for entry in "${APP_SCENES[@]}"; do
         IFS='|' read -r file route settle <<<"$entry"
+        wanted "$file" || continue
+        ensure_booted "$udid"
         xcrun simctl terminate "$udid" "$BUNDLE_ID" >/dev/null 2>&1 || true
         xcrun simctl launch "$udid" "$BUNDLE_ID" -pinlineScreenshotRoute "$route" \
             -AppleLanguages "($lang)" -AppleLocale "$lc" >/dev/null
         sleep "$settle"
-        case "$route" in game-*) capture_stable "$udid" "$OUT/$key/$loc/$file.png" 0.08 ;;
+        case "$route" in game-*) capture_stable "$udid" "$OUT/$key/$loc/$file.png" 0.15 ;;
                          *)      capture_stable "$udid" "$OUT/$key/$loc/$file.png" ;; esac
     done
     xcrun simctl terminate "$udid" "$BUNDLE_ID" >/dev/null 2>&1 || true
@@ -220,8 +276,10 @@ capture_imessage_scenes() {  # udid key loc
     local udid="$1" key="$2" loc="$3" entry file mode tlog pid attempt opened
     for entry in "${IMSG_SCENES[@]}"; do
         IFS='|' read -r file mode <<<"$entry"
-        for attempt in 1 2 3; do
-            xcrun simctl spawn "$udid" defaults write "$EXT_BUNDLE" pinlineIMessageScreenshotMode -string "$mode"
+        wanted "$file" || continue
+        for attempt in 1 2 3 4 5 6; do
+            ensure_booted "$udid"
+            xcrun simctl spawn "$udid" defaults write "$EXT_BUNDLE" pinlineIMessageScreenshotMode -string "$mode" || continue
             tlog="$WORK/imsg-$file-$attempt.log"
             xcodebuild test-without-building -project "$PROJECT" -scheme "$SCHEME" \
                 -destination "platform=iOS Simulator,id=$udid" -only-testing:"$TEST_ID" \
@@ -234,14 +292,23 @@ capture_imessage_scenes() {  # udid key loc
                 sleep 2
             done
             if [ "$opened" = "1" ]; then
-                sleep 7
-                capture_stable "$udid" "$OUT/$key/$loc/$file.png" 0.08
+                local got=0
+                if [ "$mode" = "expanded-gameplay" ]; then
+                    sleep 2
+                    capture_stable "$udid" "$OUT/$key/$loc/$file.png" 0.15 ring && got=1
+                else
+                    sleep 7
+                    capture_stable "$udid" "$OUT/$key/$loc/$file.png" 0.15 && got=1
+                fi
                 kill "$pid" >/dev/null 2>&1 || true; wait "$pid" 2>/dev/null || true
-                break
+                [ "$got" = "1" ] && break
+                log "iMessage $file: sight never on screen (attempt $attempt)"
+                [ "$attempt" = "6" ] && die "iMessage capture failed for $key/$loc/$file"
+                continue
             fi
             kill "$pid" >/dev/null 2>&1 || true; wait "$pid" 2>/dev/null || true
             log "iMessage $file: Pinline never opened (attempt $attempt) — $(grep -m1 -E 'error|failed' "$tlog" || echo 'no marker')"
-            [ "$attempt" = "3" ] && die "iMessage capture failed for $key/$loc/$file"
+            [ "$attempt" = "6" ] && die "iMessage capture failed for $key/$loc/$file"
         done
     done
     xcrun simctl spawn "$udid" defaults delete "$EXT_BUNDLE" pinlineIMessageScreenshotMode >/dev/null 2>&1 || true
@@ -260,10 +327,10 @@ run_device() {  # sim-spec app-key imessage-key
         log "── $akey / $ikey  [$loc]"
         set_system_locale "$udid" "$loc"
         if [ "${CAP_ONLY:-}" != "imessage" ]; then
-            rm -rf "${OUT:?}/$akey/$loc"; capture_app_scenes "$udid" "$akey" "$loc"
+            [ -z "${CAP_SCENES:-}" ] && rm -rf "${OUT:?}/$akey/$loc"; capture_app_scenes "$udid" "$akey" "$loc"
         fi
         if [ "${CAP_ONLY:-}" != "app" ]; then
-            rm -rf "${OUT:?}/$ikey/$loc"; capture_imessage_scenes "$udid" "$ikey" "$loc"
+            [ -z "${CAP_SCENES:-}" ] && rm -rf "${OUT:?}/$ikey/$loc"; capture_imessage_scenes "$udid" "$ikey" "$loc"
         fi
     done
     xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
