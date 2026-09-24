@@ -551,7 +551,7 @@ final class MessagesViewController: MSMessagesAppViewController {
             didJustSendTurn = true
             presentLandingUI()
             sendMatch(inProgress,
-                      caption: "Pinline turn — Challenger's shot") { [weak self] error in
+                      caption: String(localized: "Pinline turn — Challenger's shot")) { [weak self] error in
                 if let error {
                     print("[PINLINE] stub inProgressBubble insert failed: \(error)")
                 }
@@ -571,7 +571,7 @@ final class MessagesViewController: MSMessagesAppViewController {
             currentMatch = done
             didJustSendTurn = true
             presentLandingUI()
-            sendMatch(done, caption: "Game over — You won \(done.score(for: .one)) – \(done.score(for: .two))") { [weak self] error in
+            sendMatch(done, caption: String(localized: "Game over — You won \(done.score(for: .one)) – \(done.score(for: .two))")) { [weak self] error in
                 if let error {
                     print("[PINLINE] stub gameOverBubble insert failed: \(error)")
                 }

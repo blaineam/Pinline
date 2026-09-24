@@ -23,12 +23,12 @@ enum FletchingColor: String, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .white:  return "White"
-        case .amber:  return "Amber"
-        case .green:  return "Green"
-        case .red:    return "Red"
-        case .blue:   return "Blue"
-        case .purple: return "Purple"
+        case .white:  return String(localized: "White")
+        case .amber:  return String(localized: "Amber")
+        case .green:  return String(localized: "Green")
+        case .red:    return String(localized: "Red")
+        case .blue:   return String(localized: "Blue")
+        case .purple: return String(localized: "Purple")
         }
     }
 

@@ -11,10 +11,10 @@ struct EndSummaryOverlay: View {
             VStack(spacing: 16) {
                 Text("End \(match.endIndex) complete").font(.title3.bold())
                 HStack(spacing: 32) {
-                    PlayerTotal(label: match.player1.displayName, value: match.score(for: .one))
+                    PlayerTotal(label: match.player1.localizedDisplayName, value: match.score(for: .one))
                     // Solo rounds have no second shooter — single total.
                     if !match.isSolo {
-                        PlayerTotal(label: match.player2.displayName, value: match.score(for: .two))
+                        PlayerTotal(label: match.player2.localizedDisplayName, value: match.score(for: .two))
                     }
                 }
                 Button("Next end") { onContinue() }

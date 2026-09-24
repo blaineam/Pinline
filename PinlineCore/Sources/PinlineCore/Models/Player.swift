@@ -47,6 +47,37 @@ public struct Player: Codable, Sendable, Equatable, Identifiable {
         self.fletchingColorRaw = (try? c.decode(String.self, forKey: .fletchingColorRaw)) ?? "white"
     }
 
+    /// The name to SHOW for this player. `displayName` is data — it is
+    /// persisted and travels in Game Center / iMessage payloads — and the
+    /// built-in placeholder names ("You", "Challenger", "Opponent", "Solo")
+    /// are stored as English sentinels. Rendering them raw leaked English
+    /// into every localized UI, so views read this instead: sentinels map
+    /// to the viewer's language, real Game Center names pass through.
+    public var localizedDisplayName: String { Player.localizedName(displayName) }
+
+    /// Localize a stored player name if it is one of the built-in
+    /// sentinels; any other name (a Game Center alias) is returned as-is.
+    public static func localizedName(_ stored: String) -> String {
+        switch stored {
+        case "You": return String(localized: "You", bundle: .module)
+        case "Challenger": return String(localized: "Challenger", bundle: .module)
+        case "Opponent": return String(localized: "Opponent", bundle: .module)
+        case "Solo": return String(localized: "Solo", bundle: .module)
+        default: return stored
+        }
+    }
+
+    /// Results-screen headline for a win. "You won!" needs its own
+    /// sentence (most languages conjugate differently for the viewer than
+    /// for a named third person), so it is not built from `localizedName`.
+    public static func winHeadline(for winner: Player) -> String {
+        if winner.displayName == "You" {
+            return String(localized: "You won!", bundle: .module)
+        }
+        let name = winner.localizedDisplayName
+        return String(localized: "\(name) won!", bundle: .module)
+    }
+
     public static let localGuest = Player(
         id: "local.guest",
         displayName: "You",

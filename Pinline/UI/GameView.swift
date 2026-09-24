@@ -123,7 +123,7 @@ struct GameView: View {
                 if let replay = replayShot {
                     let opp = match.player(at: match.currentShooter.opponent)
                     OpponentReplayBanner(
-                        opponentName: opp.displayName,
+                        opponentName: opp.localizedDisplayName,
                         score: replay.score,
                         // **Banner border tint comes from the
                         // FletchingColor (the user's actual pick),
@@ -339,9 +339,9 @@ struct GameView: View {
     /// local player's. Used in the "Waiting for opponent" overlay.
     private var opponentName: String {
         guard let slot = match.localPlayerSlot(matching: localPlayerId) else {
-            return match.player2.displayName
+            return match.player2.localizedDisplayName
         }
-        return match.player(at: slot.opponent).displayName
+        return match.player(at: slot.opponent).localizedDisplayName
     }
 
     private func setupNextShot() {
@@ -603,7 +603,7 @@ struct ScorePopup: Identifiable {
     let isMax: Bool
 
     var label: String {
-        if score == 0 { return "MISS" }
+        if score == 0 { return String(localized: "MISS") }
         if score == 11 { return "X" }
         return "\(score)"
     }
@@ -740,7 +740,7 @@ struct OpponentReplayBanner: View {
     @State private var pulse: Bool = false
 
     private var scoreLabel: String {
-        if score == 0 { return "MISS" }
+        if score == 0 { return String(localized: "MISS") }
         if score == 11 { return "X" }
         return "\(score)"
     }
@@ -995,7 +995,7 @@ struct HandoffOverlay: View {
                 // a TimelineView instead.
 
                 VStack(spacing: 6) {
-                    Text(player.displayName)
+                    Text(player.localizedDisplayName)
                         .font(.system(size: 30, weight: .black, design: .rounded))
                         .foregroundStyle(.white)
                     Text("is up next")

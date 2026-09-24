@@ -76,6 +76,20 @@ struct SystemAgeRangeRequester: AgeRangeRequesting {
                 // This Apple Account has no age range to share (or the
                 // service can't provide one right now).
                 return .failed(.ageRangeNotAvailable(detail: error.localizedDescription))
+            case .invalidAccount:
+                // iOS 27: the signed-in Apple Account can't provide an age
+                // range (e.g. no account, or one that can't share). Same
+                // remedy for the user as `.notAvailable`.
+                return .failed(.ageRangeNotAvailable(detail: error.localizedDescription))
+            case .declinedOnboarding:
+                // iOS 27: the user backed out of the system's age-range
+                // onboarding — a decline, handled like `.declinedSharing`.
+                return .declined
+            case .network:
+                // iOS 27: transient connectivity failure. Not a
+                // determination, so nothing is cached; the "check your
+                // connection and try again" copy fits.
+                return .failed(.other(detail: error.localizedDescription))
             @unknown default:
                 return .failed(.other(detail: error.localizedDescription))
             }

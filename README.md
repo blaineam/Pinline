@@ -101,8 +101,10 @@ Pinline/
 ├── Shared/                         # Code compiled into BOTH targets
 │   └── IMessageMatchBridge.swift   # App Group pending-turn storage
 ├── project.yml                     # XcodeGen config
+├── Tools/
+│   └── capture_store_screenshots.sh  # localized store captures (app + iMessage)
 ├── scripts/
-│   └── capture-appstore-previews.sh  # iOS Simulator screenshot grabber
+│   └── capture-appstore-previews.sh  # older English-first screenshot grabber
 └── docs/
     ├── marketing.md                 # App Store copy + keywords
     └── …
@@ -146,10 +148,33 @@ Config overrides live in `.local-ci.conf` at the repo root.
 ### App Store screenshots
 
 ```bash
-# Captures App Store-ready PNGs for iPhone 6.7"/iPad 12.9" simulators
-# into docs/appstore-screenshots/.
-./scripts/capture-appstore-previews.sh
+# Localized store captures: 4 main-app scenes + 4 iMessage drawer states,
+# for all 9 listing locales, on DEDICATED simulators ("Pinline Shots …")
+# that are erased first and hold only Pinline. Per locale the simulator's
+# SYSTEM language is set and it reboots, so Messages and the status bar
+# localize too. Raw sets land in screenshots/<key>/<locale>/.
+./Tools/capture_store_screenshots.sh [iphone|ipad|all]
+CAP_LOCALES="fr-FR ja" ./Tools/capture_store_screenshots.sh iphone   # subset
+
+# Frame (Monkr) + upload per locale via the shared pipeline:
+./scripts/update-screenshots.sh --skip-capture --no-upload   # review first
 ```
+
+Never capture on a simulator another app uses: a shared simulator put a
+"◀ Tri-Add" back link into the 1.3.1 menu screenshot.
+`scripts/capture-appstore-previews.sh` is the older English-first rig.
+
+### Localization
+
+Every user-facing string goes through the String Catalogs
+(`Pinline/Resources`, `PinlineMessages/Resources`,
+`PinlineCore/Sources/PinlineCore/Resources`) in all nine languages.
+Plain `String` values never reach a catalog, so return
+`String(localized:)` from computed labels and take `LocalizedStringKey` in
+custom views. Player names ("You", "Challenger", …) are stored English
+sentinels — show `Player.localizedDisplayName`, never `displayName`.
+Code in `Shared/` and the files the extension borrows from `Pinline/`
+compile into BOTH targets, so their keys belong in both app catalogs.
 
 ## Capabilities Required
 

@@ -321,7 +321,7 @@ final class GameCenterManager: ObservableObject {
         case notAuthenticated
         var errorDescription: String? {
             switch self {
-            case .notAuthenticated: return "Sign into Game Center to play online."
+            case .notAuthenticated: return String(localized: "Sign into Game Center to play online.")
             }
         }
     }

@@ -70,37 +70,37 @@ enum TutorialStep {
 
     var title: String {
         switch self {
-        case .welcome: return "Welcome to Pinline"
-        case .draw: return "Tap and hold to draw"
-        case .holdAndZoom: return "The sight zooms in"
-        case .pickPin: return "Pick the right pin"
-        case .readWind: return "Read the wind"
-        case .release: return "Lift to release"
+        case .welcome: return String(localized: "Welcome to Pinline")
+        case .draw: return String(localized: "Tap and hold to draw")
+        case .holdAndZoom: return String(localized: "The sight zooms in")
+        case .pickPin: return String(localized: "Pick the right pin")
+        case .readWind: return String(localized: "Read the wind")
+        case .release: return String(localized: "Lift to release")
         }
     }
 
     var body: String {
         switch self {
         case .welcome:
-            return "First to 30 points wins. You'll alternate arrows with your opponent. Let's walk through your first shot — go through to the next prompt with Continue or by following the on-screen action."
+            return String(localized: "First to 30 points wins. You'll alternate arrows with your opponent. Let's walk through your first shot — go through to the next prompt with Continue or by following the on-screen action.")
         case .draw:
-            return "Press anywhere on the screen and keep your finger down. Your bow raises into shooting position."
+            return String(localized: "Press anywhere on the screen and keep your finger down. Your bow raises into shooting position.")
         case .holdAndZoom:
-            return "Keep holding. When you reach full draw, you'll zoom into your compound-bow sight."
+            return String(localized: "Keep holding. When you reach full draw, you'll zoom into your compound-bow sight.")
         case .pickPin:
-            return "Tap a pin at the bottom for the distance shown on the right-hand HUD. Green 20yd, yellow 30, red 40, blue 50."
+            return String(localized: "Tap a pin at the bottom for the distance shown on the right-hand HUD. Green 20yd, yellow 30, red 40, blue 50.")
         case .readWind:
-            return "The wind indicator shows direction and speed. Crosswinds push your arrow sideways — drag on the screen to compensate."
+            return String(localized: "The wind indicator shows direction and speed. Crosswinds push your arrow sideways — drag on the screen to compensate.")
         case .release:
-            return "When you're aligned, lift your finger to release. The longer you hold, the more your hand will shake — don't wait too long."
+            return String(localized: "When you're aligned, lift your finger to release. The longer you hold, the more your hand will shake — don't wait too long.")
         }
     }
 
     var primaryAction: String {
         switch self {
-        case .welcome: return "Let's go"
-        case .release: return "Got it"
-        default: return "Continue"
+        case .welcome: return String(localized: "Let's go")
+        case .release: return String(localized: "Got it")
+        default: return String(localized: "Continue")
         }
     }
 

@@ -496,15 +496,15 @@ private struct FormatPicker: View {
 
     private func formatBlurb(_ f: MatchFormat) -> String {
         switch f {
-        case .quickfire: return "3×3 to 18"
-        case .classic: return "6×5 to 30"
-        case .tournament: return "10×3 to 30"
+        case .quickfire: return String(localized: "3×3 to 18")
+        case .classic: return String(localized: "6×5 to 30")
+        case .tournament: return String(localized: "10×3 to 30")
         }
     }
 }
 
 private struct MenuButton: View {
-    let title: String
+    let title: LocalizedStringKey
     let systemImage: String
     var isLoading: Bool = false
     let accent: Color

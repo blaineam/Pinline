@@ -517,14 +517,18 @@ final class GameSession: ObservableObject {
             route = .game(match)
 
         case "game-animals":
-            // Same idea, but in 3D Animals so we get a whitetail in
-            // the frame for the more memorable screenshot.
+            // Same idea, but in 3D Animals so an animal target is in
+            // the frame for the more memorable screenshot. Seed 54 lands
+            // the captured station (end 3, arrow 1) on a daytime, clear
+            // Forest Clearing with a wild boar at 29 m — the old seed
+            // (9999) rolled NIGHT, and the store shot was a black field
+            // with the target barely visible.
             var match = Match(
                 format: .classic,
                 player1: hero,
                 player2: villain,
                 targetMode: .animalsOnly,
-                rangeSeed: 9999
+                rangeSeed: 54
             )
             match = seedPracticeShots(into: match, p1Total: 18, p2Total: 15)
             matchOrigin = .local

@@ -129,12 +129,12 @@ private struct DrawIndicator: View {
 
     private var label: String {
         switch stage {
-        case .idle: return "Tap and hold to draw"
-        case .drawing: return "Drawing…"
+        case .idle: return String(localized: "Tap and hold to draw")
+        case .drawing: return String(localized: "Drawing…")
         case .fullDraw:
-            return String(format: "Full draw • %.1fs", hold)
-        case .overdraw: return "OVERDRAW"
-        case .released: return "Released"
+            return String(localized: "Full draw • \(hold.formatted(.number.precision(.fractionLength(1))))s")
+        case .overdraw: return String(localized: "OVERDRAW")
+        case .released: return String(localized: "Released")
         }
     }
 }

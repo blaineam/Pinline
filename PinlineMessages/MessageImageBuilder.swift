@@ -83,7 +83,7 @@ enum MessageImageBuilder {
                 .foregroundColor: UIColor.white.withAlphaComponent(0.78),
                 .kern: 4
             ]
-            "1V1 ARCHERY".draw(at: CGPoint(x: titleOriginX + 4, y: titleOriginY + 50),
+            String(localized: "1V1 ARCHERY").draw(at: CGPoint(x: titleOriginX + 4, y: titleOriginY + 50),
                                withAttributes: taglineAttrs)
 
             // 8) Score panel — bottom of the bubble.
@@ -196,12 +196,12 @@ enum MessageImageBuilder {
             .font: UIFont.systemFont(ofSize: 13, weight: .heavy),
             .foregroundColor: UIColor(red: 0.78, green: 0.95, blue: 0.20, alpha: 1)
         ]
-        let endLine = "End \(match.endIndex + 1)/\(match.format.endsCount) · \(match.format.displayName)"
+        let endLine = String(localized: "End \(match.endIndex + 1)/\(match.format.endsCount) · \(match.format.displayName)")
         let endSize = (endLine as NSString).size(withAttributes: captionAttrs)
         endLine.draw(at: CGPoint(x: (size.width - endSize.width) / 2,
                                  y: size.height - 38),
                      withAttributes: captionAttrs)
-        let prompt = "TAP TO TAKE YOUR TURN"
+        let prompt = String(localized: "TAP TO TAKE YOUR TURN")
         let promptSize = (prompt as NSString).size(withAttributes: promptAttrs)
         prompt.draw(at: CGPoint(x: (size.width - promptSize.width) / 2,
                                 y: size.height - 20),

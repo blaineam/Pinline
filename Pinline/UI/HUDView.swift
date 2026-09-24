@@ -78,7 +78,7 @@ private struct PlayerScoreChip: View {
             Image(systemName: player.avatarSymbol)
                 .font(isWide ? .title : .title3)
                 .foregroundStyle(playerTint)
-            Text(player.displayName)
+            Text(player.localizedDisplayName)
                 .font((isWide ? Font.subheadline : Font.footnote).bold())
                 .lineLimit(1)
                 .foregroundStyle(playerTint)
@@ -226,9 +226,9 @@ private struct WindReadout: View {
         // Lateral / head-on text label so the player knows the BREAKDOWN
         // beyond just direction. "HEAD" / "TAIL" / "CROSS" / etc.
         let directionLabel: String = {
-            if isCalm { return "CALM" }
-            let h: String? = headOn > 0.4 ? "HEAD" : (headOn < -0.4 ? "TAIL" : nil)
-            let l: String? = lateral > 0.4 ? "RIGHT" : (lateral < -0.4 ? "LEFT" : nil)
+            if isCalm { return String(localized: "CALM") }
+            let h: String? = headOn > 0.4 ? String(localized: "HEAD") : (headOn < -0.4 ? String(localized: "TAIL") : nil)
+            let l: String? = lateral > 0.4 ? String(localized: "RIGHT") : (lateral < -0.4 ? String(localized: "LEFT") : nil)
             switch (l, h) {
             case let (l?, h?): return "\(l) · \(h)"
             case let (l?, nil): return l

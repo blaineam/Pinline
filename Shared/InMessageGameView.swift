@@ -148,7 +148,7 @@ private struct Content: View {
                 if let replay = replayShot {
                     let opp = match.player(at: match.currentShooter.opponent)
                     InMessageReplayBanner(
-                        opponentName: opp.displayName,
+                        opponentName: opp.localizedDisplayName,
                         score: replay.score,
                         // Tint follows the FletchingColor pick, not
                         // the slot-default bowColorHex — same fix
@@ -401,8 +401,8 @@ private struct Content: View {
     }
 
     private func windDirectionLabel(for wind: Wind) -> String {
-        if abs(wind.lateralComponent) < 0.4 { return "CALM" }
-        return wind.lateralComponent > 0 ? "RIGHT" : "LEFT"
+        if abs(wind.lateralComponent) < 0.4 { return String(localized: "CALM") }
+        return wind.lateralComponent > 0 ? String(localized: "RIGHT") : String(localized: "LEFT")
     }
 }
 
@@ -419,7 +419,7 @@ private struct InMessageReplayBanner: View {
     @State private var pulse: Bool = false
 
     private var scoreLabel: String {
-        if score == 0 { return "MISS" }
+        if score == 0 { return String(localized: "MISS") }
         if score == 11 { return "X" }
         return "\(score)"
     }
@@ -490,7 +490,7 @@ private struct IMScorePopup: Identifiable {
     let score: Int
     let isMax: Bool
     var label: String {
-        if score == 0 { return "MISS" }
+        if score == 0 { return String(localized: "MISS") }
         if score == 11 { return "X" }
         return "\(score)"
     }

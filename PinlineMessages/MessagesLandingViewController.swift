@@ -349,14 +349,23 @@ private struct MessagesLandingView: View {
         .padding(.top, 4)
     }
 
+    /// Winner banner from a baked player name (no viewer slot yet).
+    /// "You won" is its own sentence; any other name uses the
+    /// third-person template.
+    private func winBanner(for winner: Player) -> String {
+        if winner.displayName == "You" { return String(localized: "You won") }
+        let name = winner.localizedDisplayName
+        return String(localized: "\(name) won")
+    }
+
     /// Name of the player whose turn is next. Used only for the
     /// "Waiting for X" label in the sender-side wait state.
     private func opponentName(for match: Match) -> String {
         // From the local viewer's perspective the opponent is always
         // "Challenger" unless they're in the wrong slot (no viewerSlot)
         // in which case fall back to whoever is the next shooter.
-        if viewerSlot != nil { return "Challenger" }
-        return match.player(at: match.currentShooter).displayName
+        if viewerSlot != nil { return String(localized: "Challenger") }
+        return match.player(at: match.currentShooter).localizedDisplayName
     }
 
     /// Bundle of localised labels + scores ready for the landing card,
@@ -370,16 +379,16 @@ private struct MessagesLandingView: View {
             opponentName: String, opponentScore: Int) {
         if let slot = viewerSlot {
             return (
-                localName: "You",
+                localName: String(localized: "You"),
                 localScore: match.score(for: slot),
-                opponentName: "Challenger",
+                opponentName: String(localized: "Challenger"),
                 opponentScore: match.score(for: slot.opponent)
             )
         }
         return (
-            localName: match.player1.displayName,
+            localName: match.player1.localizedDisplayName,
             localScore: match.score(for: .one),
-            opponentName: match.player2.displayName,
+            opponentName: match.player2.localizedDisplayName,
             opponentScore: match.score(for: .two)
         )
     }
@@ -397,11 +406,11 @@ private struct MessagesLandingView: View {
         let winnerBanner: String? = {
             switch match.outcome {
             case .player1Won:
-                if let slot = viewerSlot { return slot == .one ? "You won" : "Challenger won" }
-                return "\(match.player1.displayName) won"
+                if let slot = viewerSlot { return slot == .one ? String(localized: "You won") : String(localized: "Challenger won") }
+                return winBanner(for: match.player1)
             case .player2Won:
-                if let slot = viewerSlot { return slot == .two ? "You won" : "Challenger won" }
-                return "\(match.player2.displayName) won"
+                if let slot = viewerSlot { return slot == .two ? String(localized: "You won") : String(localized: "Challenger won") }
+                return winBanner(for: match.player2)
             case .tiedAwaitingShootOff: return nil
             case .inProgress: return nil
             }
@@ -632,7 +641,7 @@ private struct TargetModePill: View {
 }
 
 private struct AccentButton: View {
-    let title: String
+    let title: LocalizedStringKey
     let icon: String
     let action: () -> Void
     private let peepGreen = Color(red: 0.78, green: 0.95, blue: 0.20)

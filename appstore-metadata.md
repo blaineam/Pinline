@@ -67,7 +67,10 @@ archery,bow,compound,target,olympic,1v1,turn,bowhunt,arrow,wind,sport,pvp,duel,i
 Tap, hold, hold steady, loose. Read the wind. Pick the right pin. First to 30 wins — alone, online, or right inside iMessage with a friend.
 
 ## whats_new
-Small fixes and refinements under the hood.
+Pinline now plays fully in your language.
+• Menus, the tutorial, wind and draw readouts, results and the iMessage app are now translated into all nine supported languages.
+• Fixed a mistranslated heading in the Japanese format picker.
+• Age verification handles the new iOS 27 responses, such as a dropped connection, with clearer messages.
 
 ## marketing_url
 https://wemiller.com/apps/pinline/

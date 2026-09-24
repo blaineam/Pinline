@@ -5,6 +5,44 @@ All notable changes to Pinline will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.2] — 2026-09-24
+
+Pinline now plays fully in your language.
+
+### Fixed
+
+- **English leaking into every translated UI.** Many labels were plain
+  `String` values, which never reach a String Catalog: the main-menu
+  buttons (Solo round, Pass-and-play, Online match, Leaderboard), the
+  format blurbs, the wind readout (CALM / HEAD / TAIL / LEFT / RIGHT), the
+  draw prompt, MISS, the whole tutorial, fletching colours, units, the
+  results headline ("You won!") and the iMessage buttons and banners. All
+  now resolve through the catalogs, translated into the eight other
+  listing languages (77 new entries across the app, extension and
+  PinlineCore catalogs).
+- **Player names stayed English.** "You" / "Challenger" / "Opponent" /
+  "Solo" are stored sentinels (they travel in match payloads), so views now
+  show `Player.localizedDisplayName`; "You won!" is its own sentence rather
+  than "<name> won!" (`Player.winHeadline`). Covered by
+  `PlayerNameLocalizationTests`, which also checks every shipped `.lproj`.
+- **Catalog errors:** the Japanese "CHOOSE A FORMAT" heading was Cyrillic
+  text; the weather "Clear" read as "erase" in French, Italian,
+  Portuguese, Japanese and Chinese.
+- **iOS 27 age check:** `AgeRangeService.Error` gained `.invalidAccount`,
+  `.declinedOnboarding` and `.network`; each now maps to the matching
+  outcome instead of the generic fallback (and the build is warning-free
+  on the iOS 27 SDK again).
+
+### Store
+
+- New localized screenshots for all nine locales, iPhone and iPad, main
+  app AND iMessage app — the iMessage sets were English everywhere, with
+  blank frames. Captured by the new `Tools/capture_store_screenshots.sh`
+  on dedicated, freshly erased simulators with the system language set
+  per locale (the old menu shot carried another app's "◀" back link).
+- The 3D Animals store scene now lands on a daytime range (screenshot
+  seed only; the old seed rolled night and the target was barely visible).
+
 ## [1.3.1] — 2026-09-01
 
 Maintenance release: refreshed, fully localized App Store screenshots across all eight additional languages, and small under-the-hood refinements.
