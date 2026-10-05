@@ -140,15 +140,7 @@ final class GameCenterManager: ObservableObject {
         )
         // Deterministic slot assignment so both devices converge on the
         // same player1/player2 regardless of who opens the bubble first.
-        var p1: Player
-        var p2: Player
-        if localPlayer.id <= opp.id {
-            p1 = localPlayer
-            p2 = opp
-        } else {
-            p1 = opp
-            p2 = localPlayer
-        }
+        var (p1, p2) = Self.orderedPlayers(local: localPlayer, opponent: opp)
         // Stamp distinct fletching colours so the two players' arrow
         // cock vanes always read as different in the cinematic close-up.
         FletchingColor.stampDistinctColors(p1: &p1, p2: &p2)
@@ -175,26 +167,14 @@ final class GameCenterManager: ObservableObject {
             // gamePlayerID against player1.id/player2.id.
             let localId = GKLocalPlayer.local.gamePlayerID
             let localSlot = match.localPlayerSlot(matching: localId)
-            let winningSlot: PlayerSlot?
-            switch match.outcome {
-            case .player1Won: winningSlot = .one
-            case .player2Won: winningSlot = .two
-            case .tiedAwaitingShootOff, .inProgress: winningSlot = nil
-            }
+            let winningSlot = Self.winningSlot(for: match.outcome)
             for participant in gkMatch.participants {
                 guard let pid = participant.player?.gamePlayerID else { continue }
-                let isLocal = pid == localId
-                let outcome: GKTurnBasedMatch.Outcome
-                if let winningSlot {
-                    if isLocal {
-                        outcome = (localSlot == winningSlot) ? .won : .lost
-                    } else {
-                        outcome = (localSlot == winningSlot) ? .lost : .won
-                    }
-                } else {
-                    outcome = .tied
-                }
-                participant.matchOutcome = outcome
+                participant.matchOutcome = Self.participantOutcome(
+                    isLocal: pid == localId,
+                    localSlot: localSlot,
+                    winningSlot: winningSlot
+                )
             }
             try await gkMatch.endMatchInTurn(withMatch: data)
             return
@@ -270,19 +250,7 @@ final class GameCenterManager: ObservableObject {
     func submitMatchLeaderboards(_ submission: LeaderboardStats.Submission) async {
         guard isAuthenticated else { return }
 
-        // (leaderboardID, value, gate) — `gate` is a precondition we
-        // re-check before submitting, used to skip the average leaderboard
-        // until the player has shot enough arrows for it to be meaningful.
-        let pushes: [(id: String, value: Int, gate: Bool)] = [
-            (Self.highScoreLeaderboardID, submission.bestMatchScore, true),
-            (Self.bullseyesLeaderboardID, submission.totalBullseyes, true),
-            (Self.streakLeaderboardID,    submission.bestStreak,     true),
-            (Self.avgScoreLeaderboardID,  submission.averageScoreTimes100,
-             submission.totalArrowsAfter >= LeaderboardStats.avgScoreSubmitThreshold)
-        ]
-
-        for push in pushes {
-            guard push.gate else { continue }
+        for push in Self.leaderboardPushes(for: submission) {
             do {
                 try await GKLeaderboard.submitScore(
                     push.value,
@@ -315,6 +283,60 @@ final class GameCenterManager: ObservableObject {
                 // Telemetry only; ignore submission failures.
             }
         }
+    }
+
+    // MARK: - Pure helpers (unit-tested in PinlineTests)
+
+    /// Deterministic player1/player2 assignment for a freshly seeded Game
+    /// Center match: the lexically smaller `gamePlayerID` is always
+    /// player1, so both devices converge on the same slots no matter who
+    /// opens the match first.
+    static func orderedPlayers(local: Player, opponent: Player) -> (Player, Player) {
+        local.id <= opponent.id ? (local, opponent) : (opponent, local)
+    }
+
+    /// Winning slot for a finished match, nil for a tie (or a match that
+    /// isn't actually finished).
+    static func winningSlot(for outcome: MatchOutcome) -> PlayerSlot? {
+        switch outcome {
+        case .player1Won: return .one
+        case .player2Won: return .two
+        case .tiedAwaitingShootOff, .inProgress: return nil
+        }
+    }
+
+    /// Game Center outcome for one participant, decided from the LOCAL
+    /// player's slot only (never by comparing participant ids against
+    /// player1/player2 ids, which legacy "opponent" placeholders broke).
+    static func participantOutcome(
+        isLocal: Bool,
+        localSlot: PlayerSlot?,
+        winningSlot: PlayerSlot?
+    ) -> GKTurnBasedMatch.Outcome {
+        guard let winningSlot else { return .tied }
+        let localWon = localSlot == winningSlot
+        if isLocal {
+            return localWon ? .won : .lost
+        }
+        return localWon ? .lost : .won
+    }
+
+    /// The (leaderboardID, value) pairs to submit after a match. The
+    /// average board is withheld until the player has shot
+    /// `avgScoreSubmitThreshold` arrows so a single lucky arrow can't top
+    /// the global average.
+    static func leaderboardPushes(
+        for submission: LeaderboardStats.Submission
+    ) -> [(id: String, value: Int)] {
+        var pushes: [(id: String, value: Int)] = [
+            (highScoreLeaderboardID, submission.bestMatchScore),
+            (bullseyesLeaderboardID, submission.totalBullseyes),
+            (streakLeaderboardID,    submission.bestStreak),
+        ]
+        if submission.totalArrowsAfter >= LeaderboardStats.avgScoreSubmitThreshold {
+            pushes.append((avgScoreLeaderboardID, submission.averageScoreTimes100))
+        }
+        return pushes
     }
 
     enum GameCenterError: LocalizedError {
