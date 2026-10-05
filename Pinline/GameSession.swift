@@ -398,7 +398,8 @@ final class GameSession: ObservableObject {
     /// opponent's replay animation. ALL turn events now funnel through
     /// this gate: handled inline when active, queued and replayed in
     /// arrival order on the next didBecomeActive otherwise.
-    private lazy var turnEventGate = ScenePhaseGate<GameCenterManager.TurnEvent>(
+    /// Internal (not private) only so unit tests can submit events.
+    lazy var turnEventGate = ScenePhaseGate<GameCenterManager.TurnEvent>(
         isActive: true
     ) { [weak self] event in
         self?.handleGameCenterTurnEvent(event)
