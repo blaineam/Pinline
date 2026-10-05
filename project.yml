@@ -121,6 +121,29 @@ targets:
           find "$CODESIGNING_FOLDER_PATH" -exec xattr -c {} + 2>/dev/null
           true
 
+  # Unit tests for the app + Shared/ logic (iMessage codec, anti-tamper
+  # bridge, GameSession routing, Game Center helpers, leaderboard stats,
+  # age-gate service). Hosted in the Pinline app so `@testable import
+  # Pinline` reaches Shared/ types, which are compiled into the app target.
+  # Run via the dedicated `PinlineTests` scheme — the `Pinline` scheme's
+  # test action stays the screenshot rig the capture scripts rely on.
+  PinlineTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: PinlineTests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.blainemiller.pinline.Tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Pinline.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Pinline"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+    # PinlineCore is NOT linked here: it is statically linked into the
+    # host app and resolved through BUNDLE_LOADER. Linking it twice would
+    # load two copies of every PinlineCore type.
+    dependencies:
+      - target: Pinline
+
   # UI test target that drives the Messages app to capture App Store
   # screenshots of the Pinline iMessage extension. Each scene is selected by
   # the `pinlineIMessageScreenshotMode` default (set externally per run) and
@@ -155,3 +178,15 @@ schemes:
       config: Debug
     archive:
       config: Release
+
+  PinlineTests:
+    build:
+      targets:
+        PinlineTests: [test]
+    test:
+      config: Debug
+      gatherCoverageData: true
+      coverageTargets:
+        - Pinline
+      targets:
+        - PinlineTests
