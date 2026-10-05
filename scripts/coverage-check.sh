@@ -12,9 +12,9 @@
 # Exclusions are explicit by design — never silent:
 #   - Tests/ sources and the SwiftPM-generated test runner (everything not
 #     under Sources/ in the llvm-cov export)
-#   - the app target itself (Pinline/, Shared/, PinlineMessages/): SwiftUI
-#     view bodies + SceneKit scene code, not unit-testable logic — tracked as
-#     future work, not silently averaged in
+#   - the app target itself (Pinline/, Shared/, PinlineMessages/): its logic
+#     is covered by the separate PinlineTests iOS unit bundle (Soren suite
+#     `unit-ios`); SwiftUI view bodies + SceneKit scene code are not averaged in
 # Note: the suite runs on the macOS host toolchain, so any iOS-only-gated
 # source would be invisible here (none exist today; revisit if #if os(iOS)
 # files appear in PinlineCore).
@@ -31,8 +31,10 @@ BUILD_PATH="${TMPDIR:-/tmp}/pinline-coverage-build"
 
 # ── The ratchet. Only raise, never lower. ──
 # Measured 81.3% Sources coverage on 2026-06-11 (after ScenePhaseGate +
-# solo-mode + age-gate-policy tests).
-MIN_COVERAGE="${MIN_COVERAGE:-80}"
+# solo-mode + age-gate-policy tests); 92.2% on 2026-10-05 (MatchEngine 1v1,
+# migration fixtures, RangeBuilder goldens, physics/scoring, ShotEngine
+# timeline).
+MIN_COVERAGE="${MIN_COVERAGE:-90}"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PKG="$ROOT/PinlineCore"

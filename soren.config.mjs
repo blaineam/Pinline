@@ -14,8 +14,10 @@ export default {
   suites: {
     // ── THE primary gate. PinlineCore is the pure-Swift domain package: Match,
     //    Shot, ArrowPhysics, SwayCalculator, Scoring, DeterministicRange,
-    //    ContentGate, SoloLeaderboard, ScenePhaseGate. 66 XCTest cases, no UI,
-    //    no simulator — runs in well under a second on the Mac destination.
+    //    ContentGate, SoloLeaderboard, ScenePhaseGate, MatchEngine 1v1 rules,
+    //    legacy-JSON migration, RangeBuilder golden determinism, ShotEngine
+    //    timeline. ~120 XCTest cases, no UI, no simulator — runs in well
+    //    under a second on the Mac destination.
     //    There is no `swift` runner type in Soren, so this rides the `cmd`
     //    escape hatch; `swift test` exits non-zero on any failure, which is
     //    exactly the pass/fail signal `cmd` looks for.
@@ -25,6 +27,36 @@ export default {
       args: ['test'],
       cwd: 'PinlineCore',
       description: 'PinlineCore package tests (scoring, physics, match, gates)',
+      tags: ['regression'],
+    },
+
+    // ── iOS unit tests for everything OUTSIDE PinlineCore: the app target
+    //    plus Shared/ (compiled into the app, so @testable reaches it) — the
+    //    iMessage payload codec + anti-tamper bridge + turn resolver (the
+    //    PinlineMessages extension's logic), deep links, GameSession routing
+    //    and age-gate coercion, Game Center slot/outcome/leaderboard helpers,
+    //    leaderboard stats, AgeGateService, fletching/units prefs, SFX
+    //    synthesis. Dedicated `PinlineTests` scheme so the `Pinline` scheme's
+    //    test action stays the screenshot capture rig.
+    'unit-ios': {
+      type: 'xcodebuild-test',
+      project: 'Pinline.xcodeproj',
+      scheme: 'PinlineTests',
+      destination: 'platform=iOS Simulator,name=iPhone 17 Pro',
+      xcodegen: true,
+      description: 'App + Shared + iMessage-bridge unit tests (codec, anti-tamper, GameSession, Game Center logic, leaderboard stats, age-gate service)',
+      tags: ['regression'],
+    },
+
+    // ── Localization: all three string catalogs (app, iMessage extension,
+    //    PinlineCore) fully translated in all 8 non-English locales, no stale
+    //    keys, and format specifiers matching the source. Pure node, <1 s.
+    l10n: {
+      type: 'cmd',
+      cmd: 'node',
+      args: ['--test', 'scripts/tests/l10n.test.mjs'],
+      cwd: '.',
+      description: 'String-catalog completeness + format-specifier parity (9 languages)',
       tags: ['regression'],
     },
 
@@ -38,8 +70,8 @@ export default {
     //    red) for reasons that have nothing to do with correctness and would
     //    make the QA board actively misleading, so `action: 'build'` is used —
     //    same pattern Haven uses for its test-target-less HavenMac scheme.
-    //    Correctness lives in `core`; this leg proves the app + the iMessage
-    //    extension still compile against it.
+    //    Correctness lives in `core` + `unit-ios`; this leg proves the app +
+    //    the iMessage extension still compile against it.
     //
     //    The .xcodeproj is gitignored (XcodeGen from project.yml), so
     //    `xcodegen: true` regenerates it when missing.
@@ -61,5 +93,5 @@ export default {
   },
 
   // Suites whose green is the release gate.
-  release: { requireGreen: ['core', 'ios'] },
+  release: { requireGreen: ['core', 'unit-ios', 'ios'] },
 };
