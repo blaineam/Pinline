@@ -33,6 +33,10 @@ public final class ShotEngine: ObservableObject {
 
     private var drawProgress: Double = 0
     private var lastTick: Date?
+    /// Time source for `tick()`'s dt measurement. Production always uses
+    /// the wall clock; tests swap in a manual clock so the draw → hold →
+    /// overdraw timeline is driven deterministically without sleeping.
+    var now: () -> Date = Date.init
 
     public init(
         station: ShotStation,
@@ -68,7 +72,7 @@ public final class ShotEngine: ObservableObject {
         // the user's testing.
         sightOffset = sway.currentOffset
         stage = .drawing(power: 0)
-        lastTick = Date()
+        lastTick = now()
     }
 
     @discardableResult
@@ -89,7 +93,7 @@ public final class ShotEngine: ObservableObject {
 
     /// Drive the simulation forward — called from a CADisplayLink or Timer.
     public func tick() {
-        let now = Date()
+        let now = self.now()
         guard let last = lastTick else { lastTick = now; return }
         let dt = now.timeIntervalSince(last)
         lastTick = now
