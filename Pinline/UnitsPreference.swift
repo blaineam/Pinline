@@ -30,14 +30,18 @@ final class UnitsPreference: ObservableObject {
     static let key = "pinline.distanceUnits"
 
     @Published var units: DistanceUnits {
-        didSet { UserDefaults.standard.set(units.rawValue, forKey: Self.key) }
+        didSet { defaults.set(units.rawValue, forKey: Self.key) }
     }
 
-    init() {
+    private let defaults: UserDefaults
+
+    /// `defaults` is injectable for tests; production uses `.standard`.
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         // Locale-based first-launch default — overridden once the user
         // saves a choice in Settings (the raw string lands in
         // UserDefaults and wins on every subsequent launch).
-        if let raw = UserDefaults.standard.string(forKey: Self.key),
+        if let raw = defaults.string(forKey: Self.key),
            let stored = DistanceUnits(rawValue: raw) {
             self.units = stored
         } else {

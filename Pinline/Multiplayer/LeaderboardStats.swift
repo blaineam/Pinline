@@ -31,23 +31,27 @@ struct LeaderboardStats {
     private static let totalArrowsKey    = "pinline.stats.totalArrows"
     private static let totalScoreKey     = "pinline.stats.totalScore"
 
+    /// Storage for the running stats. Always `.standard` in production;
+    /// a test seam so unit tests can use a throwaway suite.
+    static var defaults: UserDefaults = .standard
+
     static var bestMatchScore: Int {
-        UserDefaults.standard.integer(forKey: bestMatchScoreKey)
+        defaults.integer(forKey: bestMatchScoreKey)
     }
     static var totalBullseyes: Int {
-        UserDefaults.standard.integer(forKey: totalBullseyesKey)
+        defaults.integer(forKey: totalBullseyesKey)
     }
     static var currentStreak: Int {
-        UserDefaults.standard.integer(forKey: currentStreakKey)
+        defaults.integer(forKey: currentStreakKey)
     }
     static var bestStreak: Int {
-        UserDefaults.standard.integer(forKey: bestStreakKey)
+        defaults.integer(forKey: bestStreakKey)
     }
     static var totalArrows: Int {
-        UserDefaults.standard.integer(forKey: totalArrowsKey)
+        defaults.integer(forKey: totalArrowsKey)
     }
     static var totalScore: Int {
-        UserDefaults.standard.integer(forKey: totalScoreKey)
+        defaults.integer(forKey: totalScoreKey)
     }
 
     /// Average score per arrow, ×100 so a value like "742" reads as 7.42
@@ -81,7 +85,6 @@ struct LeaderboardStats {
         localPlayerId: String,
         countsForBestMatchScore: Bool = true
     ) -> Submission {
-        let defaults = UserDefaults.standard
         let localSlot = match.localPlayerSlot(matching: localPlayerId)
 
         // Per-arrow tallies — only count arrows the LOCAL player shot.
