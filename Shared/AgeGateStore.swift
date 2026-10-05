@@ -24,7 +24,7 @@ public enum AgeGateStore {
     /// Store scenes (which show the 3D Animals picker chip and the
     /// `game-animals` route) keep capturing unchanged.
     static var overrideStatus: AgeGateStatus? {
-        let defaults = UserDefaults.standard
+        let defaults = launchArgumentDefaults()
         switch defaults.string(forKey: "pinlineAgeGateOverride") {
         case "adult": return .adultVerified
         case "minor": return .notAdult
@@ -38,8 +38,17 @@ public enum AgeGateStore {
     }
 
     private static var defaults: UserDefaults {
+        storeDefaultsProvider()
+    }
+
+    /// Test seams. Production: the cached verdict lives in the App Group
+    /// suite (falling back to `.standard`), and the screenshot/demo
+    /// overrides are read from `.standard` (where `-key value` launch
+    /// arguments land). Unit tests swap in throwaway suites.
+    nonisolated(unsafe) static var storeDefaultsProvider: () -> UserDefaults = {
         UserDefaults(suiteName: IMessageMatchBridge.appGroupID) ?? .standard
     }
+    nonisolated(unsafe) static var launchArgumentDefaults: () -> UserDefaults = { .standard }
 
     /// Last persisted gate status. `.undetermined` until the main app has
     /// completed a Declared Age Range request at least once.

@@ -31,11 +31,18 @@ public enum IMessageMatchBridge {
     public static let appGroupID = "group.com.blainemiller.pinline"
     private static let pendingKey = "pinline.pendingOutgoingTurn"
 
+    /// Test seam: where the bridge's storage lives. Production always
+    /// resolves the App Group suite; unit tests point it at a throwaway
+    /// suite so they never touch real shared state.
+    nonisolated(unsafe) static var defaultsProvider: () -> UserDefaults? = {
+        UserDefaults(suiteName: appGroupID)
+    }
+
     /// Resolve the shared UserDefaults suite, or nil if the App Group
     /// capability isn't enabled in the build. Logged once on miss so
     /// the user/dev sees a clear hint about wiring the capability.
     private static var shared: UserDefaults? {
-        guard let defaults = UserDefaults(suiteName: appGroupID) else {
+        guard let defaults = defaultsProvider() else {
             print("[PINLINE] App Group not configured — pending turns will not reach the iMessage extension.")
             return nil
         }
