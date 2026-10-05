@@ -75,6 +75,20 @@ struct ArcherySceneView: UIViewRepresentable {
         // low-poly art doesn't have hard silhouette aliasing problems that
         // 4X buys you over 2X. Drop to 2X = ~half the MSAA resolve cost.
         view.antialiasingMode = .multisampling2X
+        #if DEBUG
+        // Functional UI tests (`-UITestMode`): render at 30 fps without
+        // MSAA so the simulator's main thread stays responsive to XCTest's
+        // accessibility snapshots. (Checked inline — this file is also
+        // compiled into the iMessage extension, which has no UITestMode.)
+        if ProcessInfo.processInfo.arguments.contains("-UITestMode") {
+            view.preferredFramesPerSecond = 30
+            view.antialiasingMode = .none
+            // SceneKit publishes every named node as an XCTest automation
+            // element (~26k for the range) — each snapshot then takes
+            // seconds. The suite only queries the SwiftUI HUD.
+            view.automationElements = []
+        }
+        #endif
         // Background GPU guard: pause the render loop + scene the moment
         // the app backgrounds and resume on foreground. iOS terminates
         // apps that touch the GPU while backgrounded — combined with the
@@ -210,6 +224,16 @@ struct ArcherySceneView: UIViewRepresentable {
             // bg closure capture — it can't be nil at this point because
             // we just assigned it the line above).
             let scene: ArcheryScene = self.scene
+            #if DEBUG
+            // Functional UI tests (`-UITestMode`): decorate synchronously so
+            // "HUD on screen" means "range fully built". Deferred, the
+            // decoration pass blocks the main thread right AFTER the HUD
+            // appears and swallows the test's first tap/press.
+            if ProcessInfo.processInfo.arguments.contains("-UITestMode") {
+                scene.decorate()
+                return
+            }
+            #endif
             DispatchQueue.main.async {
                 scene.decorate()
             }

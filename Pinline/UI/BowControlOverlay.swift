@@ -112,6 +112,7 @@ private struct DrawIndicator: View {
             .clipShape(Capsule())
 
             Text(label)
+                .accessibilityIdentifier("game.drawState")
                 .font(.caption2.bold())
                 .foregroundColor(.white)
                 .shadow(color: .black, radius: 1)

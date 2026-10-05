@@ -1,0 +1,31 @@
+import XCTest
+
+/// Matches arriving from an iMessage bubble (`pinline://match?payload=…`,
+/// round-tripped through the production codec + DeepLink parser by the
+/// fixture route).
+final class IMessageOriginUITests: PinlineUITestCase {
+
+    func testIMessageTurnEndsWithSendBackPrompt() {
+        launch(route: "deeplink-imessage")
+        waitForGameHUD()
+        waitForLabel(text("hud.end"), "END 1/3")
+        XCTAssertEqual(el("hud.score.p2").label, "Robin")
+        XCTAssertTrue(el("hud.score.p1").isSelected)
+
+        shootArrow()
+        // One arrow = one iMessage turn → hand back to Messages.
+        waitForLabel(waitFor(text("imessageReturn.title"), timeout: slow), "TURN COMPLETE")
+        XCTAssertTrue(button("imessageReturn.open").label.contains("Open Messages"))
+    }
+
+    func testBlockedAnimalsChallengeOnUnsupportedGate() {
+        launch(route: "deeplink-animals", age: .minor)
+        let alert = waitFor(app.alerts["3D Animals match"], timeout: slow)
+        XCTAssertTrue(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "aren't available on this device")).firstMatch.exists)
+        // Gate pinned ⇒ no verification offered.
+        XCTAssertFalse(alert.buttons["Verify Age"].exists)
+        alert.buttons["Not Now"].tap()
+        waitForGone(alert)
+        assertOnMenu()
+    }
+}

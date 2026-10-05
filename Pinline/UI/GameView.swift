@@ -114,6 +114,7 @@ struct GameView: View {
                 if let popup = scorePopup {
                     ScorePopupView(popup: popup)
                         .allowsHitTesting(false)
+                        .accessibilityIdentifier("scorePopup")
                         // No transition — same iOS 26 SwiftUI lag pattern
                         // that caused the 500ms main menu hold. Identity
                         // transition = instant appear/disappear.
@@ -230,6 +231,7 @@ struct GameView: View {
                             .clipShape(Circle())
                             .foregroundStyle(.white)
                     }
+                    .accessibilityIdentifier("game.close")
                     .padding(.leading, 12)
                     .padding(.top, 4)
                     Spacer()
@@ -680,6 +682,7 @@ struct LoadingSplash: View {
                 }
 
                 Text("LOADING RANGE")
+                    .accessibilityIdentifier("game.loading")
                     .font(.system(size: 13, weight: .heavy, design: .rounded))
                     .tracking(5)
                     .foregroundStyle(.white.opacity(0.75))
@@ -771,6 +774,7 @@ struct OpponentReplayBanner: View {
                         .font(.system(size: 22, weight: .bold))
                     VStack(alignment: .leading, spacing: 2) {
                         Text("REPLAY — \(opponentName.uppercased())'S LAST SHOT")
+                            .accessibilityIdentifier("replayBanner.title")
                             .font(.system(size: 12, weight: .heavy, design: .rounded))
                             .tracking(2)
                             .foregroundStyle(ribbonText)
@@ -845,6 +849,7 @@ struct WaitingForOpponentOverlay: View {
 
             VStack(spacing: 28) {
                 Text("WAITING FOR OPPONENT")
+                    .accessibilityIdentifier("waiting.title")
                     .font(.system(size: 13, weight: .heavy, design: .rounded))
                     .tracking(5)
                     .foregroundStyle(.white.opacity(0.7))
@@ -856,6 +861,7 @@ struct WaitingForOpponentOverlay: View {
 
                 VStack(spacing: 6) {
                     Text(opponentName)
+                        .accessibilityIdentifier("waiting.opponent")
                         .font(.system(size: 28, weight: .black, design: .rounded))
                         .foregroundStyle(.white)
                     Text("is taking their turn")
@@ -880,6 +886,7 @@ struct WaitingForOpponentOverlay: View {
                     .clipShape(Capsule())
                     .overlay(Capsule().stroke(Color.white.opacity(0.25), lineWidth: 1))
                 }
+                .accessibilityIdentifier("waiting.backToMenu")
                 .padding(.top, 10)
             }
             .padding(40)
@@ -904,6 +911,7 @@ struct IMessageReturnOverlay: View {
 
             VStack(spacing: 26) {
                 Text("TURN COMPLETE")
+                    .accessibilityIdentifier("imessageReturn.title")
                     .font(.system(size: 13, weight: .heavy, design: .rounded))
                     .tracking(5)
                     .foregroundStyle(.white.opacity(0.7))
@@ -940,6 +948,7 @@ struct IMessageReturnOverlay: View {
                     .clipShape(Capsule())
                     .shadow(color: peepGreen.opacity(0.55), radius: 14)
                 }
+                .accessibilityIdentifier("imessageReturn.open")
                 .padding(.top, 6)
             }
             .padding(40)
@@ -967,6 +976,7 @@ struct HandoffOverlay: View {
 
             VStack(spacing: 28) {
                 Text("PASS THE DEVICE")
+                    .accessibilityIdentifier("handoff.title")
                     .font(.system(size: 14, weight: .heavy, design: .rounded))
                     .tracking(6)
                     .foregroundStyle(.white.opacity(0.7))
@@ -996,6 +1006,7 @@ struct HandoffOverlay: View {
 
                 VStack(spacing: 6) {
                     Text(player.localizedDisplayName)
+                        .accessibilityIdentifier("handoff.player")
                         .font(.system(size: 30, weight: .black, design: .rounded))
                         .foregroundStyle(.white)
                     Text("is up next")
@@ -1022,6 +1033,7 @@ struct HandoffOverlay: View {
                     .clipShape(Capsule())
                     .shadow(color: Color(red: 0.78, green: 0.95, blue: 0.20).opacity(0.6), radius: 16)
                 }
+                .accessibilityIdentifier("handoff.ready")
                 .padding(.top, 8)
             }
             .padding(40)

@@ -123,8 +123,10 @@ private struct CoachCard: View {
             HStack {
                 Text(step.title)
                     .font(.title3.bold())
+                    .accessibilityIdentifier("tutorial.title")
                 Spacer()
                 Button("Skip") { onSkip() }
+                    .accessibilityIdentifier("tutorial.skip")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -143,6 +145,7 @@ private struct CoachCard: View {
             }
             .buttonStyle(.borderedProminent)
             .tint(.orange)
+            .accessibilityIdentifier("tutorial.next")
         }
         .padding(18)
         // Opaque tinted fill — was .regularMaterial; same perf concern as

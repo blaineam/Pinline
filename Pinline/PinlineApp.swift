@@ -16,6 +16,14 @@ struct PinlineApp: App {
     /// audio from the background) and flushed on the next activation.
     @Environment(\.scenePhase) private var scenePhase
 
+    #if DEBUG
+    init() {
+        // `-UITestMode` (PinlineUITests): clean, isolated defaults before
+        // any @StateObject reads them. No-op without the argument.
+        UITestMode.prepareForLaunch()
+    }
+    #endif
+
     var body: some Scene {
         WindowGroup {
             ContentView()
@@ -25,9 +33,24 @@ struct PinlineApp: App {
                 .environmentObject(haptics)
                 .environmentObject(units)
                 .environmentObject(rating)
-                .task { rating.recordLaunch() }
+                .task {
+                    #if DEBUG
+                    if UITestMode.isActive { return }
+                    #endif
+                    rating.recordLaunch()
+                }
                 .preferredColorScheme(.dark)
                 .task {
+                    #if DEBUG
+                    if UITestMode.isActive {
+                        // Deterministic + quiet: no ambient music loop, no
+                        // SFX, no watchdog log noise.
+                        audio.musicEnabled = false
+                        audio.sfxEnabled = false
+                        await session.bootstrap()
+                        return
+                    }
+                    #endif
                     MainThreadWatchdog.start()
                     await session.bootstrap()
                     audio.startAmbient()

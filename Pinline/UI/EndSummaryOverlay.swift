@@ -10,6 +10,7 @@ struct EndSummaryOverlay: View {
             Color.black.opacity(0.65).ignoresSafeArea()
             VStack(spacing: 16) {
                 Text("End \(match.endIndex) complete").font(.title3.bold())
+                    .accessibilityIdentifier("endSummary.title")
                 HStack(spacing: 32) {
                     PlayerTotal(label: match.player1.localizedDisplayName, value: match.score(for: .one))
                     // Solo rounds have no second shooter — single total.
@@ -18,6 +19,7 @@ struct EndSummaryOverlay: View {
                     }
                 }
                 Button("Next end") { onContinue() }
+                    .accessibilityIdentifier("endSummary.next")
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
             }

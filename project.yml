@@ -161,6 +161,26 @@ targets:
     dependencies:
       - target: Pinline
 
+  # Functional XCUITest suite: every main-app screen + key flow on iPhone
+  # and iPad, driven through the DEBUG-only `-UITestMode` launch argument
+  # (Pinline/UITestMode.swift — clean defaults, no Game Center, seeded
+  # fixture routes). Separate from PinlineScreenshotUITests, which stays the
+  # App Store capture rig in the `Pinline` scheme. Run via the
+  # `PinlineUITests` scheme (Soren `ui-iphone` / `ui-ipad`).
+  PinlineUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: PinlineUITests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.blainemiller.pinline.UITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Pinline
+        TARGETED_DEVICE_FAMILY: "1,2"
+    dependencies:
+      - target: Pinline
+
 schemes:
   Pinline:
     build:
@@ -190,3 +210,16 @@ schemes:
         - Pinline
       targets:
         - PinlineTests
+
+  PinlineUITests:
+    build:
+      targets:
+        Pinline: [test]
+        PinlineUITests: [test]
+    test:
+      config: Debug
+      gatherCoverageData: true
+      coverageTargets:
+        - Pinline
+      targets:
+        - PinlineUITests

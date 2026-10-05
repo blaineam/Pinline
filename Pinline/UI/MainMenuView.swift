@@ -157,6 +157,7 @@ struct MainMenuView: View {
                         Circle().stroke(Color.white.opacity(0.15), lineWidth: 1)
                     )
             }
+            .accessibilityIdentifier("menu.settings")
             .padding(.trailing, 12)
             .padding(.top, 6)
         }
@@ -188,6 +189,7 @@ struct MainMenuView: View {
                         startPoint: .top, endPoint: .bottom
                     ))
                     .shadow(color: .black.opacity(0.5), radius: 0, y: 2)
+                    .accessibilityIdentifier("menu.title")
             }
             .scaleEffect(titleAppeared ? 1.0 : 0.85)
             .opacity(titleAppeared ? 1 : 0)
@@ -219,6 +221,7 @@ struct MainMenuView: View {
 
             MenuButton(
                 title: "Solo round",
+                identifier: "menu.solo",
                 systemImage: "person.fill",
                 accent: peepGreen
             ) {
@@ -230,6 +233,7 @@ struct MainMenuView: View {
             }
             MenuButton(
                 title: "Pass-and-play",
+                identifier: "menu.passAndPlay",
                 systemImage: "person.2.fill",
                 accent: peepGreen
             ) {
@@ -238,6 +242,7 @@ struct MainMenuView: View {
             }
             MenuButton(
                 title: "Online match",
+                identifier: "menu.online",
                 systemImage: "antenna.radiowaves.left.and.right",
                 accent: peepGreen
             ) {
@@ -249,6 +254,7 @@ struct MainMenuView: View {
             }
             MenuButton(
                 title: "Leaderboard",
+                identifier: "menu.leaderboard",
                 systemImage: "trophy.fill",
                 accent: peepGreen
             ) {
@@ -270,6 +276,7 @@ struct MainMenuView: View {
                 .foregroundStyle(.white.opacity(0.65))
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
+                .accessibilityIdentifier("menu.footer")
         }
         .padding(.bottom, 22)
         .iPadCenteredColumn()
@@ -415,6 +422,8 @@ private struct TargetModePicker: View {
                                     .stroke(selection == mode ? accent : .clear, lineWidth: 1.5)
                             )
                         }
+                        .accessibilityIdentifier("menu.targetMode.\(mode.rawValue)")
+                        .accessibilityAddTraits(selection == mode ? .isSelected : [])
                     }
                     .padding(.horizontal, 4)
 
@@ -490,6 +499,8 @@ private struct FormatPicker: View {
                     )
                     .clipShape(RoundedRectangle(cornerRadius: 14))
                 }
+                .accessibilityIdentifier("menu.format.\(format.rawValue)")
+                .accessibilityAddTraits(selection == format ? .isSelected : [])
             }
         }
     }
@@ -505,6 +516,8 @@ private struct FormatPicker: View {
 
 private struct MenuButton: View {
     let title: LocalizedStringKey
+    /// Stable XCUITest handle (labels are localized).
+    let identifier: String
     let systemImage: String
     var isLoading: Bool = false
     let accent: Color
@@ -547,5 +560,6 @@ private struct MenuButton: View {
         }
         .foregroundColor(.white)
         .disabled(isLoading)
+        .accessibilityIdentifier(identifier)
     }
 }

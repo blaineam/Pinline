@@ -20,6 +20,7 @@ struct HUDView: View {
                     score: match.score(for: .one),
                     isShooter: match.currentShooter == .one
                 )
+                .accessibilityIdentifier("hud.score.p1")
                 Spacer()
                 EndPill(endIndex: match.endIndex, format: match.format,
                         arrowIndex: match.arrowIndex)
@@ -33,6 +34,7 @@ struct HUDView: View {
                     isShooter: !match.isSolo && match.currentShooter == .two
                 )
                 .opacity(match.isSolo ? 0 : 1)
+                .accessibilityIdentifier("hud.score.p2")
                 .accessibilityHidden(match.isSolo)
             }
             .padding(.horizontal, isWide ? 28 : 16)
@@ -42,8 +44,12 @@ struct HUDView: View {
 
             HStack(alignment: .bottom, spacing: isWide ? 20 : 12) {
                 StationInfoCard(station: engine.station)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("hud.station")
                 Spacer()
                 WindReadout(wind: engine.station.wind)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("hud.wind")
             }
             .padding(.horizontal, isWide ? 28 : 16)
             .padding(.bottom, sightZoomed ? 4 : (isWide ? 140 : 100))
@@ -107,6 +113,12 @@ private struct PlayerScoreChip: View {
         )
         .shadow(color: isShooter ? Color.orange.opacity(0.55) : .black.opacity(0.3),
                 radius: isShooter ? 10 : 6, y: 2)
+        // One element per chip: label = name, value = score, the active
+        // shooter carries the selected trait (no visual change).
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(player.localizedDisplayName)
+        .accessibilityValue("\(score)")
+        .accessibilityAddTraits(isShooter ? .isSelected : [])
     }
 }
 
@@ -120,9 +132,11 @@ private struct EndPill: View {
     var body: some View {
         VStack(spacing: isWide ? 4 : 3) {
             Text("END \(endIndex + 1)/\(format.endsCount)")
+                .accessibilityIdentifier("hud.end")
                 .font((isWide ? Font.subheadline : Font.footnote).bold())
                 .kerning(0.5)
             Text("Arrow \(arrowIndex + 1)/\(format.arrowsPerEnd)")
+                .accessibilityIdentifier("hud.arrow")
                 .font((isWide ? Font.footnote : Font.caption).monospacedDigit())
                 .foregroundStyle(.secondary)
         }
@@ -153,6 +167,7 @@ private struct StationInfoCard: View {
                 Image(systemName: "target").foregroundStyle(.orange)
             }
             Text(units.formatDistance(meters: station.distanceMeters))
+                .accessibilityIdentifier("hud.station.distance")
                 .font(.system(size: isWide ? 30 : 22, weight: .heavy, design: .rounded))
                 .monospacedDigit()
             HStack(spacing: 6) {
@@ -247,12 +262,14 @@ private struct WindReadout: View {
                     .rotationEffect(.radians(windAngle))
                     .opacity(isCalm ? 0.4 : 1)
                 Text(units.formatWindSpeed(metersPerSecond: total))
+                    .accessibilityIdentifier("hud.wind.speed")
                     .font(.system(size: isWide ? 30 : 22, weight: .heavy, design: .rounded).monospacedDigit())
             }
             Text(directionLabel)
                 .font((isWide ? Font.caption : Font.caption2).bold())
                 .foregroundStyle(.secondary)
             Text(units.windSpeedUnitLabel)
+                .accessibilityIdentifier("hud.wind.unit")
                 .font(isWide ? .caption : .caption2)
                 .foregroundStyle(.tertiary)
         }

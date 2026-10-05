@@ -16,6 +16,7 @@ struct ResultsView: View {
         VStack(spacing: 28) {
             Spacer()
             Text(headline)
+                .accessibilityIdentifier("results.headline")
                 .font(.system(size: 38, weight: .black, design: .rounded))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(LinearGradient(colors: [.yellow, .orange], startPoint: .top, endPoint: .bottom))
@@ -27,9 +28,11 @@ struct ResultsView: View {
                 // WINNER badge, the comparison is against your own best.
                 VStack(spacing: 10) {
                     ScoreColumn(player: match.player1, score: match.score(for: .one), isWinner: false)
+                        .accessibilityIdentifier("results.score.p1")
                     if let solo = session.lastSoloResult {
                         if solo.isNewBest {
                             Text("NEW PERSONAL BEST")
+                                .accessibilityIdentifier("results.newBest")
                                 .font(.system(size: 11, weight: .heavy, design: .rounded))
                                 .tracking(2.5)
                                 .padding(.horizontal, 12)
@@ -39,6 +42,7 @@ struct ResultsView: View {
                                 .clipShape(Capsule())
                         } else {
                             Text("Personal best: \(solo.best)")
+                                .accessibilityIdentifier("results.soloBest")
                                 .font(.subheadline.bold())
                                 .foregroundStyle(.white.opacity(0.75))
                         }
@@ -62,7 +66,9 @@ struct ResultsView: View {
             } else {
                 HStack(spacing: 40) {
                     ScoreColumn(player: match.player1, score: match.score(for: .one), isWinner: match.outcome == .player1Won)
+                        .accessibilityIdentifier("results.score.p1")
                     ScoreColumn(player: match.player2, score: match.score(for: .two), isWinner: match.outcome == .player2Won)
+                        .accessibilityIdentifier("results.score.p2")
                 }
             }
 
@@ -82,6 +88,7 @@ struct ResultsView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(0..<match.format.endsCount, id: \.self) { end in
                         EndRow(match: match, end: end)
+                            .accessibilityIdentifier("results.endRow.\(end)")
                     }
                 }
                 .padding(.horizontal)
@@ -89,6 +96,8 @@ struct ResultsView: View {
             .frame(maxHeight: 200)
 
             ScoringLegend()
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("results.legend")
 
             Spacer()
 
@@ -117,6 +126,7 @@ struct ResultsView: View {
                         .padding(.vertical, 10)
                 }
                 .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("results.rematch")
 
                 Button("Main menu") {
                     // Same deferred pattern as Rematch — let the button
@@ -129,6 +139,7 @@ struct ResultsView: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.large)
+                .accessibilityIdentifier("results.mainMenu")
             }
             .padding(.horizontal, 32)
             Spacer().frame(height: 24)
@@ -225,6 +236,9 @@ private struct ScoreColumn: View {
                     .padding(.top, 2)
             }
         }
+        // One element per column: label = name (+ WINNER), value = score.
+        .accessibilityElement(children: .combine)
+        .accessibilityValue("\(score)")
     }
 }
 
@@ -258,6 +272,7 @@ private struct EndRow: View {
                 }
             }
         }
+        .accessibilityElement(children: .combine)
     }
 
     private func arrows(for slot: PlayerSlot) -> [Int] {

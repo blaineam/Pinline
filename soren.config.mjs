@@ -42,7 +42,7 @@ export default {
       type: 'xcodebuild-test',
       project: 'Pinline.xcodeproj',
       scheme: 'PinlineTests',
-      destination: 'platform=iOS Simulator,name=iPhone 17 Pro',
+      destination: 'platform=iOS Simulator,name=iPhone 17 Pro,OS=27.0',
       xcodegen: true,
       description: 'App + Shared + iMessage-bridge unit tests (codec, anti-tamper, GameSession, Game Center logic, leaderboard stats, age-gate service)',
       tags: ['regression'],
@@ -80,9 +80,45 @@ export default {
       action: 'build',
       project: 'Pinline.xcodeproj',
       scheme: 'Pinline',
-      destination: 'platform=iOS Simulator,name=iPhone 17 Pro',
+      destination: 'platform=iOS Simulator,name=iPhone 17 Pro,OS=27.0',
       xcodegen: true,
       description: 'iOS build gate (Pinline scheme — app + iMessage extension)',
+    },
+
+    // ── Functional UI tests (XCUITest, `PinlineUITests` scheme): every
+    //    main-app screen + key flow — menu pickers, Settings (units,
+    //    fletching, toggles, replay tutorial, stubbed age verification),
+    //    tutorial coachmarks, HUD, shooting, pass-and-play handoff, end
+    //    summary, results/rematch/solo personal best, signed-out Game
+    //    Center lobby + leaderboard, waiting/replay/iMessage-return
+    //    overlays, blocked 3D-Animals deep link. The app runs in the
+    //    DEBUG-only `-UITestMode` (Pinline/UITestMode.swift): wiped
+    //    defaults, no Game Center, seeded `-UITestRoute` fixtures. Same
+    //    suite on both form factors; iPad adds centred-column checks.
+    //    Records line coverage of the Pinline target (incl. SwiftUI views).
+    //    Not covered: GK matchmaker/leaderboard view controllers (need a
+    //    real Game Center account), the system Declared Age Range sheet,
+    //    and the iMessage extension inside Messages (screenshot rig +
+    //    unit-tested codec/resolver/bridge).
+    'ui-iphone': {
+      type: 'xcodebuild-test',
+      project: 'Pinline.xcodeproj',
+      scheme: 'PinlineUITests',
+      destination: 'platform=iOS Simulator,name=iPhone 17 Pro,OS=27.0',
+      xcodegen: true,
+      derivedDataPath: '/tmp/soren-dd-pinline-ui',
+      description: 'XCUITest: every screen + flow on iPhone (UI-test mode, seeded fixtures)',
+      tags: ['regression'],
+    },
+    'ui-ipad': {
+      type: 'xcodebuild-test',
+      project: 'Pinline.xcodeproj',
+      scheme: 'PinlineUITests',
+      destination: 'platform=iOS Simulator,name=iPad Pro 13-inch (M5),OS=27.0',
+      xcodegen: true,
+      derivedDataPath: '/tmp/soren-dd-pinline-ui',
+      description: 'XCUITest: every screen + flow on iPad, plus centred-column layout checks',
+      tags: ['regression'],
     },
 
     // NOTE: PinlineScreenshotUITests is intentionally NOT a suite here. Soren's
@@ -90,8 +126,10 @@ export default {
     // no "declared but off by default" state — the only honest way to keep a
     // capture rig out of the release gate is to leave it undeclared. Capture it
     // with the dedicated tooling instead: Tools/ + scripts/ (capture_imessage).
+    // Functional UI coverage lives in the separate PinlineUITests target
+    // (ui-iphone / ui-ipad above), which never touches Messages.
   },
 
   // Suites whose green is the release gate.
-  release: { requireGreen: ['core', 'unit-ios', 'ios'] },
+  release: { requireGreen: ['core', 'unit-ios', 'ios', 'ui-iphone'] },
 };

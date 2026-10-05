@@ -29,6 +29,7 @@ struct SettingsView: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                    .accessibilityIdentifier("settings.units")
                 }
                 Section {
                     // **Custom navigation-link picker.** SwiftUI's
@@ -55,8 +56,10 @@ struct SettingsView: View {
                                 .shadow(color: .black.opacity(0.15), radius: 1)
                             Text(current.displayName)
                                 .foregroundStyle(.secondary)
+                                .accessibilityIdentifier("settings.fletching.value")
                         }
                     }
+                    .accessibilityIdentifier("settings.fletching")
                 } header: {
                     Text("Arrow")
                 } footer: {
@@ -65,10 +68,13 @@ struct SettingsView: View {
                 }
                 Section("Sound") {
                     Toggle("Music", isOn: $audio.musicEnabled)
+                        .accessibilityIdentifier("settings.music")
                     Toggle("Sound effects", isOn: $audio.sfxEnabled)
+                        .accessibilityIdentifier("settings.sfx")
                 }
                 Section("Feel") {
                     Toggle("Haptics", isOn: $haptics.enabled)
+                        .accessibilityIdentifier("settings.haptics")
                 }
                 // Age verification — the ONLY discovery affordance for the
                 // age-gated 3D animal targets. Gated content is hidden
@@ -95,6 +101,7 @@ struct SettingsView: View {
                             }
                         }
                         .disabled(ageCheckRunning)
+                        .accessibilityIdentifier("settings.ageVerification")
                     } header: {
                         Text("Age Verification")
                     } footer: {
@@ -108,6 +115,7 @@ struct SettingsView: View {
                         haptics.uiSelect()
                         dismiss()
                     }
+                    .accessibilityIdentifier("settings.replayTutorial")
                 }
                 // Was a hand-rolled About block with `pinline.app/support` and
                 // `pinline.app/privacy` — neither host serves those paths, so
@@ -123,6 +131,7 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
+                        .accessibilityIdentifier("settings.done")
                 }
             }
             // Post-verification feedback. Success needs no alert (the row
@@ -180,6 +189,8 @@ private struct FletchingColorPickerList: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("fletching.option.\(c.rawValue)")
+                .accessibilityAddTraits(selection == c.rawValue ? .isSelected : [])
             }
         }
         .navigationTitle("Fletching")

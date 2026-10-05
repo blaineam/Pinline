@@ -108,7 +108,11 @@ final class GameSession: ObservableObject {
         // Default created here (not as a default argument) so the
         // MainActor-isolated AgeGateService init runs in this isolated
         // context; tests/previews can still inject a mocked service.
+        #if DEBUG
+        self.ageGate = ageGate ?? UITestMode.makeAgeGateService() ?? AgeGateService()
+        #else
         self.ageGate = ageGate ?? AgeGateService()
+        #endif
         let raw = UserDefaults.standard.string(forKey: Self.targetModeKey)
         // Legacy stored value "standard" (from earlier mixed-mode versions)
         // and an absent setting both default to .olympic — the new "classic"
@@ -140,6 +144,19 @@ final class GameSession: ObservableObject {
         // Recognised values: menu, lobby, game-olympic, game-animals,
         // results, waiting. If unset, this falls through to the normal
         // bootstrap path.
+        #if DEBUG
+        // Functional UI tests (`-UITestMode`): never touch Game Center, so
+        // `isAuthenticated` stays false and the signed-out lobby /
+        // leaderboard states are deterministic; optionally jump to a
+        // seeded fixture route.
+        if UITestMode.isActive {
+            tutorialSeen = UITestMode.tutorialSeen
+            if let name = UITestMode.argument("UITestRoute") {
+                applyUITestRoute(name)
+            }
+            return
+        }
+        #endif
         if let screenshotRoute = UserDefaults.standard.string(forKey: "pinlineScreenshotRoute") {
             tutorialSeen = true   // suppress first-launch coachmarks
             applyScreenshotRoute(screenshotRoute)
@@ -607,3 +624,163 @@ final class GameSession: ObservableObject {
         return m
     }
 }
+
+// MARK: - UI-test fixture routes (DEBUG only)
+
+#if DEBUG
+extension GameSession {
+
+    /// Seeded fixtures for `PinlineUITests`, selected by `-UITestRoute`.
+    /// Every fixture is deterministic (fixed players, range seed and shot
+    /// history) and sits one arrow away from the state under test so a
+    /// single real shot exercises the transition — whatever that shot
+    /// scores. Opponent replays are suppressed (`isScreenshotMode`) except
+    /// in `game-replay`, which exists to show the replay banner.
+    func applyUITestRoute(_ name: String) {
+        let you = localPlayer
+        let challenger = Player.localChallenger
+        let remote = Player(id: "uitest.remote", displayName: "Robin", bowColorHex: "2E63C8")
+        isScreenshotMode = true
+
+        switch name {
+        case "menu", "lobby", "game-olympic", "game-animals", "results":
+            // The App Store capture fixtures, reused verbatim.
+            applyScreenshotRoute(name)
+
+        case "solo-last-arrow":
+            // Solo Quickfire with 8 of 9 arrows shot: the next arrow ends
+            // the round → solo results + personal best.
+            var m = Match(format: .quickfire, player1: you, player2: .soloGhost,
+                          targetMode: .olympic, rangeSeed: 4242)
+            m.shotsByPlayer = [.one: Self.uiTestShots(ends: 0..<3, arrows: 3, score: 1, dropLast: 1)]
+            m.endIndex = 2; m.arrowIndex = 2; m.currentShooter = .one
+            matchOrigin = .local
+            route = .game(m)
+
+        case "results-solo":
+            // A finished solo round whose score did NOT beat the stored
+            // personal best → "Personal best: 25".
+            var m = Match(format: .quickfire, player1: you, player2: .soloGhost,
+                          targetMode: .olympic, rangeSeed: 4242)
+            m.shotsByPlayer = [.one: Self.uiTestShots(ends: 0..<3, arrows: 3, score: 2)]
+            m.endIndex = 3; m.arrowIndex = 0; m.outcome = .player1Won
+            lastSoloResult = SoloResult(score: 18, best: 25, isNewBest: false)
+            matchOrigin = .local
+            route = .results(m)
+
+        case "local-end-last-arrow":
+            // Pass-and-play Quickfire, end 1, Challenger's last arrow of
+            // the end → End summary → handoff back to player 1.
+            var m = Match(format: .quickfire, player1: you, player2: challenger,
+                          targetMode: .olympic, rangeSeed: 4242)
+            m.shotsByPlayer = [
+                .one: Self.uiTestShots(ends: 0..<1, arrows: 3, score: 1),
+                .two: Self.uiTestShots(ends: 0..<1, arrows: 3, score: 1, dropLast: 1),
+            ]
+            m.endIndex = 0; m.arrowIndex = 2; m.currentShooter = .two
+            matchOrigin = .local
+            route = .game(m)
+
+        case "local-match-last-arrow":
+            // Pass-and-play Quickfire, final arrow of the match for the
+            // Challenger. Player 1 has 17 (under the 18 early-win
+            // threshold) and the Challenger 0, so any score (max 11) ends
+            // the match with player 1 the winner.
+            var m = Match(format: .quickfire, player1: you, player2: challenger,
+                          targetMode: .olympic, rangeSeed: 4242)
+            m.shotsByPlayer = [
+                .one: Self.uiTestShots(ends: 0..<3, arrows: 3, score: 2, firstScore: 1),  // 1 + 8×2 = 17
+                .two: Self.uiTestShots(ends: 0..<3, arrows: 3, score: 0, dropLast: 1),
+            ]
+            m.endIndex = 2; m.arrowIndex = 2; m.currentShooter = .two
+            matchOrigin = .local
+            route = .game(m)
+
+        case "game-waiting":
+            // Online match where the remote opponent is up → the
+            // "Waiting for opponent" overlay.
+            var m = Match(format: .quickfire, player1: you, player2: remote,
+                          targetMode: .olympic, rangeSeed: 4242)
+            m.shotsByPlayer = [.one: Self.uiTestShots(ends: 0..<1, arrows: 1, score: 5)]
+            m.currentShooter = .two
+            matchOrigin = .gameCenter
+            currentGKMatch = nil
+            route = .game(m)
+
+        case "game-replay":
+            // Online match, local player's turn, with the opponent's
+            // unwatched arrow queued → opponent replay banner.
+            isScreenshotMode = false
+            var m = Match(format: .quickfire, player1: remote, player2: you,
+                          targetMode: .olympic, rangeSeed: 4242)
+            m.shotsByPlayer = [.one: Self.uiTestShots(ends: 0..<1, arrows: 1, score: 7)]
+            m.currentShooter = .two
+            matchOrigin = .gameCenter
+            currentGKMatch = nil
+            route = .game(m)
+
+        case "deeplink-imessage":
+            // An iMessage challenge arriving through the real URL path
+            // (`pinline://match?payload=…` → DeepLink → enterIMessageMatch).
+            let m = Match(format: .quickfire, player1: you, player2: remote,
+                          targetMode: .olympic, rangeSeed: 4242)
+            openUITestDeepLink(for: m)
+
+        case "deeplink-animals":
+            // Same, but a 3D Animals challenge — blocked (with an alert)
+            // unless the age gate is adult-verified.
+            let m = Match(format: .quickfire, player1: you, player2: remote,
+                          targetMode: .animalsOnly, rangeSeed: 54)
+            openUITestDeepLink(for: m)
+
+        default:
+            route = .menu
+        }
+    }
+
+    /// Round-trip a fixture through the production deep-link encoding and
+    /// parser, then hand it to the same entry point `onOpenURL` uses.
+    private func openUITestDeepLink(for match: Match) {
+        var comps = URLComponents()
+        comps.scheme = "pinline"
+        comps.host = "match"
+        comps.queryItems = [URLQueryItem(name: "payload", value: MatchPayloadCodec.encode(match))]
+        guard let url = comps.url, let parsed = DeepLink.match(from: url) else {
+            route = .menu
+            return
+        }
+        enterIMessageMatch(parsed)
+    }
+
+    /// `arrows` shots per end over `ends`, each scoring `score` (the first
+    /// one `firstScore` when given), at a fixed
+    /// 20 m calm Olympic station; `dropLast` trims the tail so a fixture
+    /// can sit mid-end.
+    private static func uiTestShots(ends: Range<Int>, arrows: Int, score: Int,
+                                    firstScore: Int? = nil, dropLast: Int = 0) -> [Shot] {
+        let station = ShotStation(
+            distanceMeters: 20,
+            target: .olympic,
+            wind: Wind(headingRadians: 0, speedMetersPerSecond: 0),
+            sceneTheme: .forestClearing,
+            timeOfDay: .noon,
+            weather: .clear
+        )
+        var shots: [Shot] = []
+        for end in ends {
+            for arrow in 0..<arrows {
+                shots.append(Shot(
+                    endIndex: end, arrowIndex: arrow,
+                    station: station,
+                    chosenPinYards: 20,
+                    aimOffset: AimOffset(xMeters: 0, yMeters: 0),
+                    hitPoint: HitPoint(xMeters: 0, yMeters: 0),
+                    score: shots.isEmpty ? (firstScore ?? score) : score,
+                    holdSeconds: 1.5
+                ))
+            }
+        }
+        return Array(shots.dropLast(dropLast))
+    }
+}
+#endif
