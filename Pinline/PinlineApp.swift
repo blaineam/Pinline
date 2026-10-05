@@ -54,16 +54,7 @@ struct PinlineApp: App {
     }
 
     private func handleDeepLink(_ url: URL) {
-        guard url.scheme == "pinline" else { return }
-        guard url.host == "match" else { return }
-        // Route through MatchPayloadCodec so both compressed (current)
-        // and legacy raw-JSON-base64 payloads decode. The codec handles
-        // either format transparently.
-        guard let comps = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              let payload = comps.queryItems?.first(where: { $0.name == "payload" })?.value,
-              let match = MatchPayloadCodec.decode(payload) else {
-            return
-        }
+        guard let match = DeepLink.match(from: url) else { return }
         session.enterIMessageMatch(match)
     }
 }

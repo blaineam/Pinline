@@ -153,16 +153,10 @@ final class MessagesViewController: MSMessagesAppViewController {
     /// currentShooter just advanced to .two for the OPPONENT). The CTA
     /// stayed visible and the sender could replay their own bubble.
     private func viewerSlot(in match: Match?) -> PlayerSlot? {
-        guard let match,
-              let localId = activeConversation?.localParticipantIdentifier.uuidString
-        else { return nil }
-        if let originator = match.iMessageOriginatorId {
-            return originator == localId ? .one : .two
-        }
-        if let slot = match.localPlayerSlot(matching: localId) {
-            return slot
-        }
-        return nil
+        IMessageTurnResolver.viewerSlot(
+            match: match,
+            localId: activeConversation?.localParticipantIdentifier.uuidString
+        )
     }
 
     private func presentGameUI(for match: Match) {
@@ -289,8 +283,10 @@ final class MessagesViewController: MSMessagesAppViewController {
             // showing an older bubble's CTA) and against any future
             // path that might surface the action without the view-side
             // check.
-            if let slot = viewerSlot(in: resolved),
-               slot != resolved.currentShooter {
+            if IMessageTurnResolver.isNotViewersTurn(
+                match: resolved,
+                localId: activeConversation?.localParticipantIdentifier.uuidString
+            ) {
                 // Not our turn — drop back to the landing UI showing
                 // the "Waiting for Challenger" state.
                 currentMatch = resolved
