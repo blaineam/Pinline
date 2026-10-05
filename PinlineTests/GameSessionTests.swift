@@ -151,6 +151,25 @@ final class GameSessionTests: AgeGateIsolatedTestCase {
         XCTAssertEqual(s.matchOrigin, .iMessage)
     }
 
+    /// Regression: the blocked-match alert's dismissal clears
+    /// `blockedAnimalMatch` while the age check is in flight, so the retry
+    /// must use the match captured when "Verify Age" was tapped.
+    func testRetryUsesCapturedMatchAfterAlertDismissalClearedIt() async {
+        let mock = MockAgeRangeRequester(outcome: .verifiedAdult)
+        let s = session(adult: false, requester: mock)
+        AgeGateStore.saveStatus(.undetermined)
+        let animals = Fixtures.match(mode: .animalsOnly)
+        s.enterIMessageMatch(animals)
+        let captured = s.blockedAnimalMatch
+        XCTAssertNotNil(captured)
+        s.blockedAnimalMatch = nil   // the alert's isPresented setter
+        await s.ageGate.requestAdultVerification()
+        s.retryBlockedAnimalMatch(captured)
+        XCTAssertEqual(s.route, .game(animals))
+        XCTAssertEqual(s.matchOrigin, .iMessage)
+        XCTAssertNil(s.blockedAnimalMatch)
+    }
+
     func testOlympicIMessageMatchEntersDirectly() {
         let s = session(adult: false)
         let m = Fixtures.match(mode: .olympic)

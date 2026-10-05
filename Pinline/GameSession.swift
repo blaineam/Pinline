@@ -281,8 +281,14 @@ final class GameSession: ObservableObject {
     /// Retry a previously-blocked animal-targets match after the user
     /// completed age verification from the blocked-match alert. Re-enters
     /// through the same origin the match originally arrived on.
-    func retryBlockedAnimalMatch() {
-        guard let blocked = blockedAnimalMatch,
+    ///
+    /// The alert's "Verify Age" button must pass the match it captured
+    /// BEFORE starting the async verification: dismissing the alert runs
+    /// its isPresented setter, which clears `blockedAnimalMatch` while the
+    /// age check is still in flight — retrying from the cleared property
+    /// silently dropped the match after a successful verification.
+    func retryBlockedAnimalMatch(_ captured: BlockedAnimalMatch? = nil) {
+        guard let blocked = captured ?? blockedAnimalMatch,
               ContentGate.isMatchPlayable(blocked.match, isAdultVerified: ageGate.isAdultVerified) else {
             return
         }

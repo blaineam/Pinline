@@ -28,4 +28,16 @@ final class IMessageOriginUITests: PinlineUITestCase {
         waitForGone(alert)
         assertOnMenu()
     }
+
+    func testBlockedAnimalsChallengeVerifyThenPlay() {
+        launch(route: "deeplink-animals", ageRequester: "adult")
+        let alert = waitFor(app.alerts["3D Animals match"], timeout: slow)
+        XCTAssertTrue(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "one-time 18+ age check")).firstMatch.exists)
+        alert.buttons["Verify Age"].tap()
+        waitForGone(alert)
+        // Verified → the held match re-enters.
+        waitForGameHUD()
+        XCTAssertEqual(el("hud.score.p2").label, "Robin")
+        XCTAssertFalse(el("hud.station").staticTexts["Olympic 10-ring"].exists)
+    }
 }
