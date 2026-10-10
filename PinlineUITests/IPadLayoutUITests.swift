@@ -9,7 +9,8 @@ final class IPadLayoutUITests: PinlineUITestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "iPad layout checks")
     }
 
-    func testMenuIsACentredColumn() {
+    /// Menu column, then the Settings sheet over it, from one launch.
+    func testMenuIsACentredColumnAndSettingsAFormSheet() {
         launch()
         assertOnMenu()
         let window = app.windows.firstMatch.frame
@@ -17,11 +18,7 @@ final class IPadLayoutUITests: PinlineUITestCase {
         XCTAssertLessThanOrEqual(solo.width, 481, "menu buttons should cap at the 480 pt column")
         XCTAssertLessThan(solo.width, window.width * 0.75)
         XCTAssertEqual(solo.midX, window.midX, accuracy: 2, "column should be centred")
-    }
 
-    func testSettingsPresentsAsFormSheet() {
-        launch()
-        assertOnMenu()
         openSettings()
         let bar = app.navigationBars["Settings"].frame
         XCTAssertLessThan(bar.width, app.windows.firstMatch.frame.width, "settings should not be full width on iPad")

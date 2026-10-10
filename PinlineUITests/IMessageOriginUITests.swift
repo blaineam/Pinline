@@ -16,6 +16,13 @@ final class IMessageOriginUITests: PinlineUITestCase {
         // One arrow = one iMessage turn → hand back to Messages.
         waitForLabel(waitFor(text("imessageReturn.title"), timeout: slow), "TURN COMPLETE")
         XCTAssertTrue(button("imessageReturn.open").label.contains("Open Messages"))
+
+        // "Open Messages" hands off and leaves the match (UI-test mode
+        // suppresses the actual jump to Messages so the app stays up).
+        button("imessageReturn.open").tap()
+        assertOnMenu()
+        XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertFalse(text("imessageReturn.title").exists)
     }
 
     func testBlockedAnimalsChallengeOnUnsupportedGate() {

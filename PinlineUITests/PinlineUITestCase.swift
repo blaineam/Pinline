@@ -115,6 +115,13 @@ class PinlineUITestCase: XCTestCase {
                       file: file, line: line)
     }
 
+    /// Wait until `element` exists and is hittable (e.g. a list row that
+    /// is still decelerating after a scroll).
+    @discardableResult
+    func waitForHittable(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
+        wait(element, NSPredicate(format: "exists == true AND hittable == true"), timeout: timeout)
+    }
+
     func waitForSelected(_ element: XCUIElement, _ selected: Bool = true, timeout: TimeInterval? = nil,
                          file: StaticString = #filePath, line: UInt = #line) {
         let ok = wait(element, NSPredicate(format: "exists == true AND isSelected == %@", NSNumber(value: selected)), timeout: timeout ?? quick)

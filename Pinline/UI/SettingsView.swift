@@ -123,8 +123,11 @@ struct SettingsView: View {
                 // MillerKit owns all three now: one real inbox, the one privacy
                 // policy, and a version read from the app bundle.
                 SupportSection(app: .pinline)
+                    .accessibilityIdentifier("settings.support")
                 LoveThisAppSection(app: .pinline)
+                    .accessibilityIdentifier("settings.love")
                 AboutSection(app: .pinline)
+                    .accessibilityIdentifier("settings.about")
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)

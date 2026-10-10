@@ -6,7 +6,9 @@ import XCTest
 /// account and are out of scope.)
 final class OnlineUITests: PinlineUITestCase {
 
-    func testOnlineLobbySignedOut() {
+    /// Lobby, then leaderboard, from one launch (both read-only, both
+    /// return to the menu).
+    func testOnlineLobbyAndLeaderboardSignedOut() {
         launch()
         assertOnMenu()
         button("menu.online").tap()
@@ -15,11 +17,7 @@ final class OnlineUITests: PinlineUITestCase {
         XCTAssertEqual(back.label, "Back to Menu")
         back.tap()
         assertOnMenu()
-    }
 
-    func testLeaderboardSignedOut() {
-        launch()
-        assertOnMenu()
         button("menu.leaderboard").tap()
         waitForLabel(waitFor(text("leaderboard.signIn"), timeout: slow), "Sign in to Game Center")
         let retry = button("leaderboard.retry")

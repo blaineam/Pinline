@@ -9,6 +9,8 @@ final class GameUITests: PinlineUITestCase {
         assertOnMenu()
         button("menu.solo").tap()
         waitForGameHUD()
+        // The loading splash gave way to the fully built range.
+        XCTAssertFalse(text("game.loading").exists, "loading splash still up under the HUD")
         // Classic = 6 ends × 5 arrows.
         waitForLabel(text("hud.end"), "END 1/6")
         waitForLabel(text("hud.arrow"), "Arrow 1/5")
@@ -59,10 +61,17 @@ final class GameUITests: PinlineUITestCase {
         XCTAssertFalse(el("hud.score.p2").isSelected)
 
         shootArrow()
+        // The landed arrow's score pops up: MISS, X (11) or the ring value.
+        let popup = waitFor(text("game.scorePopup"), timeout: slow)
+        let shown = popup.label
+        let popupScore = shown == "X" ? 11 : shown == "MISS" ? 0 : Int(shown)
+        XCTAssertNotNil(popupScore, "score popup label: \(shown)")
         waitFor(text("handoff.title"), timeout: slow)
         XCTAssertEqual(text("handoff.player").label, "Challenger")
         button("handoff.ready").tap()
         waitForGone(text("handoff.title"))
+        // The popup's score is exactly what the arrow added to the HUD total.
+        waitForValue(el("hud.score.p1"), "\(popupScore ?? -1)")
         // Challenger is up on the same arrow index.
         waitForSelected(el("hud.score.p2"))
         XCTAssertFalse(el("hud.score.p1").isSelected)

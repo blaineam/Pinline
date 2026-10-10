@@ -114,7 +114,6 @@ struct GameView: View {
                 if let popup = scorePopup {
                     ScorePopupView(popup: popup)
                         .allowsHitTesting(false)
-                        .accessibilityIdentifier("scorePopup")
                         // No transition — same iOS 26 SwiftUI lag pattern
                         // that caused the 500ms main menu hold. Identity
                         // transition = instant appear/disappear.
@@ -195,7 +194,7 @@ struct GameView: View {
                     // Open Messages app — the extension will activate and
                     // show the "Send your turn" CTA based on the App
                     // Group payload we just wrote.
-                    if let url = URL(string: "messages://") {
+                    if UITestMode.opensExternalURLs, let url = URL(string: "messages://") {
                         UIApplication.shared.open(url)
                     }
                     DispatchQueue.main.async {
@@ -494,9 +493,16 @@ struct GameView: View {
         }
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
-            scorePopup = nil
+            if !UITestMode.holdsScorePopup { scorePopup = nil }
             slowMo = false
         }
+        #if DEBUG
+        if UITestMode.holdsScorePopup {
+            DispatchQueue.main.asyncAfter(deadline: .now() + UITestMode.scorePopupHold) {
+                scorePopup = nil
+            }
+        }
+        #endif
 
         let isEndBoundary = endChanged && !match.isComplete
         let nowComplete = match.isComplete
@@ -630,6 +636,7 @@ struct ScorePopupView: View {
     var body: some View {
         VStack {
             Text(popup.label)
+                .accessibilityIdentifier("game.scorePopup")
                 .font(.system(size: popup.isMax ? 140 : 96, weight: .black, design: .rounded))
                 .foregroundStyle(popup.color)
                 .shadow(color: popup.color.opacity(0.7), radius: popup.isMax ? 36 : 18)

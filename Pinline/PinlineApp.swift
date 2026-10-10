@@ -21,6 +21,10 @@ struct PinlineApp: App {
         // `-UITestMode` (PinlineUITests): clean, isolated defaults before
         // any @StateObject reads them. No-op without the argument.
         UITestMode.prepareForLaunch()
+        // Unreachable review-prompt gates on a throwaway suite.
+        if let testRating = UITestMode.makeRatingManager() {
+            _rating = StateObject(wrappedValue: testRating)
+        }
     }
     #endif
 
