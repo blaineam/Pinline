@@ -47,4 +47,33 @@ final class IMessageOriginUITests: PinlineUITestCase {
         XCTAssertEqual(el("hud.score.p2").label, "Robin")
         XCTAssertFalse(el("hud.station").staticTexts["Olympic 10-ring"].exists)
     }
+
+    /// Verify Age on the blocked-match alert, but the age check comes back
+    /// without an adult answer: the app explains why in its own alert and
+    /// stays on the menu — the held match is not entered.
+    private func assertBlockedVerifyExplains(requester: String, message: String,
+                                             file: StaticString = #filePath, line: UInt = #line) {
+        launch(route: "deeplink-animals", ageRequester: requester)
+        let blocked = waitFor(app.alerts["3D Animals match"], timeout: slow, file: file, line: line)
+        blocked.buttons["Verify Age"].tap()
+        waitForGone(blocked, file: file, line: line)
+
+        let feedback = waitFor(app.alerts["Age Verification"], file: file, line: line)
+        XCTAssertTrue(feedback.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", message)).firstMatch.exists,
+                      "feedback alert: \(feedback.debugDescription)", file: file, line: line)
+        feedback.buttons["OK"].tap()
+        waitForGone(feedback, file: file, line: line)
+
+        assertOnMenu(file: file, line: line)
+        XCTAssertFalse(text("hud.end").exists, "held match must not start", file: file, line: line)
+        XCTAssertFalse(button("menu.targetMode.animalsOnly").exists, "nothing unlocks", file: file, line: line)
+    }
+
+    func testBlockedAnimalsVerifyDeclinedExplainsItself() {
+        assertBlockedVerifyExplains(requester: "declined", message: "chose not to share")
+    }
+
+    func testBlockedAnimalsVerifyMinorStaysLocked() {
+        assertBlockedVerifyExplains(requester: "minor", message: "under 18")
+    }
 }

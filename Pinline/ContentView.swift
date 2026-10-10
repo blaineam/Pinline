@@ -43,6 +43,17 @@ enum MainThreadWatchdog {
 struct ContentView: View {
 
     @EnvironmentObject private var session: GameSession
+    /// Observed directly (it is `session.ageGate`): the blocked-match
+    /// alerts below read its state, and GameSession does not republish
+    /// AgeGateService changes — read only through `session`, a declined /
+    /// under-18 outcome never re-rendered this view, so the "Age
+    /// Verification" feedback alert after "Verify Age" never appeared.
+    @EnvironmentObject private var ageGate: AgeGateService
+    /// True from the blocked-match "Verify Age" tap until its outcome has
+    /// been shown. Scopes the feedback alert below to that path: the
+    /// Settings row shows the same outcome in its own sheet-level alert,
+    /// and two alerts competing for one outcome drop the Settings one.
+    @State private var verifyingBlockedMatch = false
 
     var body: some View {
         let _ = pinlog("ContentView.body route=\(routeName)")
@@ -91,15 +102,18 @@ struct ContentView: View {
                 set: { if !$0 { session.blockedAnimalMatch = nil } }
             )
         ) {
-            if session.ageGate.canRequestVerification {
+            if ageGate.canRequestVerification {
                 Button("Verify Age") {
                     // Capture now: the alert's dismissal clears
                     // `blockedAnimalMatch` before the check returns.
                     let blocked = session.blockedAnimalMatch
+                    verifyingBlockedMatch = true
                     Task {
-                        if await session.ageGate.requestAdultVerification() {
+                        if await ageGate.requestAdultVerification() {
                             session.retryBlockedAnimalMatch(blocked)
                         }
+                        // Nothing to explain (verified, or no request ran).
+                        if ageGate.feedbackMessage == nil { verifyingBlockedMatch = false }
                     }
                 }
             }
@@ -107,7 +121,7 @@ struct ContentView: View {
                 session.blockedAnimalMatch = nil
             }
         } message: {
-            Text(session.ageGate.canRequestVerification
+            Text(ageGate.canRequestVerification
                  ? "This match uses 3D animal targets, which need a one-time 18+ age check. Verify to play, or ask your opponent for an Olympic match instead."
                  : "This match uses 3D animal targets, which aren't available on this device. Ask your opponent for an Olympic match instead.")
         }
@@ -121,13 +135,18 @@ struct ContentView: View {
         .alert(
             "Age Verification",
             isPresented: Binding(
-                get: { session.ageGate.feedbackMessage != nil },
-                set: { if !$0 { session.ageGate.clearLastOutcome() } }
+                get: { verifyingBlockedMatch && ageGate.feedbackMessage != nil },
+                set: {
+                    if !$0 {
+                        verifyingBlockedMatch = false
+                        ageGate.clearLastOutcome()
+                    }
+                }
             )
         ) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text(session.ageGate.feedbackMessage ?? "")
+            Text(ageGate.feedbackMessage ?? "")
         }
     }
 
