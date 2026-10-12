@@ -36,7 +36,10 @@ export default {
     //    PinlineMessages extension's logic), deep links, GameSession routing
     //    and age-gate coercion, Game Center slot/outcome/leaderboard helpers,
     //    leaderboard stats, AgeGateService, fletching/units prefs, SFX
-    //    synthesis. Dedicated `PinlineTests` scheme so the `Pinline` scheme's
+    //    synthesis, the iMessage screenshot stub's synthetic matches, the
+    //    in-bubble InMessageGameView (hosted in a window — Messages is the
+    //    only real host), haptics/audio toggles, and the DEBUG -UITestRoute
+    //    fixtures the UI suite relies on. Dedicated `PinlineTests` scheme so the `Pinline` scheme's
     //    test action stays the screenshot capture rig.
     'unit-ios': {
       type: 'xcodebuild-test',
@@ -88,12 +91,15 @@ export default {
     // ── Functional UI tests (XCUITest, `PinlineUITests` scheme): every
     //    main-app screen + key flow — menu pickers, Settings (units,
     //    fletching, toggles, replay tutorial, stubbed age verification),
-    //    tutorial coachmarks, HUD, shooting, pass-and-play handoff, end
-    //    summary, results/rematch/solo personal best, signed-out Game
+    //    Support / "Enjoying Pinline?" / About sections, tutorial
+    //    coachmarks, HUD, shooting + score popup, pass-and-play handoff,
+    //    end summary, results/rematch/solo personal best, signed-out Game
     //    Center lobby + leaderboard, waiting/replay/iMessage-return
-    //    overlays, blocked 3D-Animals deep link. The app runs in the
+    //    overlays, blocked 3D-Animals deep link (verify → play, and the
+    //    declined / under-18 explanations). The app runs in the
     //    DEBUG-only `-UITestMode` (Pinline/UITestMode.swift): wiped
-    //    defaults, no Game Center, seeded `-UITestRoute` fixtures. Same
+    //    defaults, no Game Center, no review prompt, no hand-off to
+    //    Messages, seeded `-UITestRoute` fixtures. Same
     //    suite on both form factors; iPad adds centred-column checks.
     //    Records line coverage of the Pinline target (incl. SwiftUI views).
     //    Not covered: GK matchmaker/leaderboard view controllers (need a
