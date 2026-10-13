@@ -12,6 +12,9 @@ struct HUDView: View {
     /// like postage stamps on the iPad canvas.
     private var isWide: Bool { hSizeClass == .regular }
 
+    /// close button inset (12) + diameter (32) + gap (12).
+    static let closeButtonClearance: CGFloat = 56
+
     var body: some View {
         VStack {
             HStack(spacing: isWide ? 22 : 14) {
@@ -37,7 +40,12 @@ struct HUDView: View {
                 .accessibilityIdentifier("hud.score.p2")
                 .accessibilityHidden(match.isSolo)
             }
-            .padding(.horizontal, isWide ? 28 : 16)
+            // Leading inset clears GameView's 32pt close button (12pt
+            // inset) plus a 12pt gap, so the X never overlaps the P1 chip.
+            // Trailing stays at the original inset to keep clear of the
+            // Duo status column.
+            .padding(.leading, HUDView.closeButtonClearance)
+            .padding(.trailing, isWide ? 28 : 16)
             .padding(.top, isWide ? 14 : 8)
 
             Spacer()
