@@ -67,7 +67,7 @@ archery,bow,compound,target,olympic,1v1,turn,bowhunt,arrow,wind,sport,pvp,duel,i
 Tap, hold, hold steady, loose. Read the wind. Pick the right pin. First to 30 wins — alone, online, or right inside iMessage with a friend.
 
 ## whats_new
-Faster loading. Pinline's scenery now builds much more quickly, so lining up a shot and starting a rematch no longer stall, and the end-of-round screen appears without a long freeze.
+Fixed a crash that could happen when the audio output changed — for example plugging in headphones or switching to AirPlay — while Pinline was in the background. Sound effects and music now wait for the audio hardware to come back instead of stopping the app.
 
 ## marketing_url
 https://wemiller.com/apps/pinline/

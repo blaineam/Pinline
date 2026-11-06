@@ -15,12 +15,16 @@ final class ProceduralMusicPlayer {
     /// while the connection format stays fixed until the graph is rebuilt.
     private let connectionFormat: AVAudioFormat
 
-    init(engine: AVAudioEngine, mixer: AVAudioMixerNode) {
+    /// nil when the output node reports no usable format (no output
+    /// hardware right now) — connecting with it would abort the app. See
+    /// `AVAudioFormat.isUsableForConnection`.
+    init?(engine: AVAudioEngine, mixer: AVAudioMixerNode) {
+        let format = engine.outputNode.outputFormat(forBus: 0)
+        guard format.isUsableForConnection else { return nil }
         self.engine = engine
         self.mixer = mixer
-        engine.attach(player)
-        let format = engine.outputNode.outputFormat(forBus: 0)
         self.connectionFormat = format
+        engine.attach(player)
         engine.connect(player, to: mixer, format: format)
         player.volume = 0.18
     }
