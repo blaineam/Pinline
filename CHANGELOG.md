@@ -25,6 +25,10 @@ No more crash when the audio output changes while Pinline is in the background.
   leave the audio graph alone while it is unusable, and rebuild on the next
   sound or the next foreground. Covered by `AudioManagerTests`.
 
+- **iMessage sound effects going silent when the SFX pool connected at a
+  different sample rate than the pre-synthesised buffers.** The cache is now
+  re-synthesised whenever the pool connects at a new rate.
+
 ## [1.3.4] - 2026-10-23
 
 Faster loading and no more freeze when a round ends.

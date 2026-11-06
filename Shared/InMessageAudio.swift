@@ -30,6 +30,10 @@ final class InMessageAudio {
     private let mixer: AVAudioMixerNode
     private var players: [AVAudioPlayerNode] = []
     private var sfxFormat: AVAudioFormat?
+    /// Sample rate the cache was synthesised at; `buildPool` re-runs the
+    /// prewarm when the pool connects at a different rate (same reason as
+    /// `AudioManager.cachedSFXRate`).
+    private var cachedRate: Double = 0
     private var nextPlayer = 0
     private static let poolSize = 3
 
@@ -42,8 +46,7 @@ final class InMessageAudio {
     init() {
         self.mixer = engine.mainMixerNode
         configureSession()
-        buildPool()
-        prewarmCache()
+        buildPool()   // also kicks off prewarmCache() once the pool is connected
     }
 
     deinit {
@@ -82,6 +85,7 @@ final class InMessageAudio {
             engine.connect(p, to: mixer, format: format)
             players.append(p)
         }
+        if format.sampleRate != cachedRate { prewarmCache() }
     }
 
     private func prewarmCache() {
@@ -100,6 +104,10 @@ final class InMessageAudio {
             }
             DispatchQueue.main.async {
                 guard let self = self else { return }
+                // A later rebuild may have reconnected the pool at another rate; that
+                // rebuild's own prewarm lands instead of this stale one.
+                guard rate == (self.sfxFormat?.sampleRate ?? rate) else { return }
+                self.cachedRate = rate
                 self.cachedBowstringRelease = release
                 self.cachedMiss = miss
                 self.cachedThwack = thwacks
