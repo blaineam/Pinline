@@ -17,7 +17,8 @@ let package = Package(
         .testTarget(
             name: "PinlineCoreTests",
             dependencies: ["PinlineCore"],
-            path: "Tests/PinlineCoreTests"
+            path: "Tests/PinlineCoreTests",
+            resources: [.copy("Resources/shooter-golden-pinline.json")]
         )
     ]
 )
