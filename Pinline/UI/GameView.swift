@@ -185,6 +185,20 @@ struct GameView: View {
                 .transition(.opacity)
             }
 
+            // Cross-play status: whose turn it is, plus a blocking card when the
+            // connection or the opponent drops (the app itself stays usable).
+            if let cp = crossPlay, shotEngine != nil, !match.isComplete {
+                CrossPlayStatusOverlay(
+                    cp: cp,
+                    opponentName: opponentName,
+                    myTurn: isLocalTurn,
+                    onLeave: {
+                        haptics.uiSelect()
+                        DispatchQueue.main.async { session.returnToMenu() }
+                    }
+                )
+            }
+
             // iMessage post-turn handoff — local player completed their
             // arrow, now they need to send the bubble back. The CTA opens
             // Messages so they can pick the conversation; the extension
@@ -307,6 +321,13 @@ struct GameView: View {
         session.matchOrigin == .iMessage
     }
 
+    /// True for an invite-by-link match over a Tether relay lobby. Both peers
+    /// shoot with the deterministic `ShotSim` (recorded as an input script) so
+    /// the opponent can re-simulate and verify every shot.
+    private var crossPlay: CrossPlaySession? {
+        session.matchOrigin == .crossPlay ? session.crossPlay : nil
+    }
+
     /// The local player's Game Center / iMessage id (whichever's
     /// authenticated). Used to compute whose turn it is in the match.
     /// Falls back to `session.localPlayer.id` if Game Center isn't
@@ -319,7 +340,8 @@ struct GameView: View {
     /// pass-and-play (Match.isLocalTurn returns true when neither slot's
     /// id matches the local player — the device is the shared "shooter").
     private var isLocalTurn: Bool {
-        match.isLocalTurn(localPlayerId: localPlayerId)
+        if let cp = crossPlay { return cp.isMyTurn(in: match) }
+        return match.isLocalTurn(localPlayerId: localPlayerId)
     }
 
     /// Should the bow controls be locked because it's the opponent's turn?
@@ -334,6 +356,7 @@ struct GameView: View {
     /// "player 2 can never take their first turn" lockup.
     private var shouldLockControls: Bool {
         if replayShot != nil { return true }
+        if let cp = crossPlay { return !cp.isMyTurn(in: match) || !cp.isOnline || !cp.opponentPresent }
         guard isOnlineMatch || isIMessageMatch else { return false }
         return !isLocalTurn
     }
@@ -341,6 +364,7 @@ struct GameView: View {
     /// Display name of the opponent — the player whose slot is NOT the
     /// local player's. Used in the "Waiting for opponent" overlay.
     private var opponentName: String {
+        if let cp = crossPlay { return match.player(at: cp.mySlot.opponent).localizedDisplayName }
         guard let slot = match.localPlayerSlot(matching: localPlayerId) else {
             return match.player2.localizedDisplayName
         }
@@ -359,7 +383,9 @@ struct GameView: View {
         let engine = ShotEngine(
             station: station,
             endIndex: match.endIndex,
-            arrowIndex: match.arrowIndex
+            arrowIndex: match.arrowIndex,
+            // Cross-play: fixed-step pure sim, seeded identically on both peers.
+            deterministicSeed: crossPlay == nil ? nil : ShotNet.shotSeed(for: match)
         )
         shotEngine = engine
         lastShot = nil
@@ -386,6 +412,7 @@ struct GameView: View {
         let oppSlot = match.currentShooter.opponent
         if let candidate = match.shotsByPlayer[oppSlot]?.last,
            !replayedShotIDs.contains(candidate.id),
+           !(crossPlay != nil && !isLocalTurn),   // never replay my own arrow while the friend shoots
            !session.isScreenshotMode {
             replayShot = candidate
         } else {
@@ -483,6 +510,11 @@ struct GameView: View {
         let endBefore = match.endIndex
         match = MatchEngine.recordShot(shot, in: match)
         let endChanged = match.endIndex > endBefore
+        // Cross-play: ship the recorded input script + the resulting shot; the
+        // friend's device re-simulates the script and must reproduce this exact shot.
+        if let cp = crossPlay, let script = shotEngine?.recordedScript {
+            cp.submitLocal(shot: shot, script: script, matchAfter: match)
+        }
 
         // Defer scorePopup assignment to the next runloop tick so SwiftUI
         // can finish processing the match @State change before another

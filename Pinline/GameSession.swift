@@ -10,6 +10,7 @@ final class GameSession: ObservableObject {
     enum Route: Equatable {
         case menu
         case lobby(MatchFormat)
+        case crossPlayLobby(MatchFormat)
         case leaderboard
         case game(Match)
         case results(Match)
@@ -28,6 +29,9 @@ final class GameSession: ObservableObject {
         case local
         case gameCenter
         case iMessage
+        /// Turn-based match against a friend on iOS or in a browser,
+        /// over a Tether relay lobby (invite by link). See CrossPlaySession.
+        case crossPlay
     }
 
     @Published var route: Route = .menu
@@ -43,6 +47,10 @@ final class GameSession: ObservableObject {
     /// Held strongly through the entire `.game` route so GameView can call
     /// `endTurn` on it after each arrow. Nil for local / iMessage matches.
     var currentGKMatch: GKTurnBasedMatch?
+    /// Live cross-play (invite-by-link) session while `matchOrigin == .crossPlay`
+    /// or while its lobby screen is open. Nil otherwise: the app stays fully
+    /// offline-capable and never touches the network unless this is created.
+    @Published var crossPlay: CrossPlaySession?
     /// True iff the app was launched with `-pinlineScreenshotRoute`
     /// (i.e. the App Store capture script is running). Used to
     /// suppress the opponent-shot replay in gameplay routes so the
@@ -304,7 +312,7 @@ final class GameSession: ObservableObject {
                 currentGKMatch = nil
                 route = .game(blocked.match)
             }
-        case .local:
+        case .local, .crossPlay:
             matchOrigin = .local
             route = .game(blocked.match)
         }
@@ -365,7 +373,7 @@ final class GameSession: ObservableObject {
             case .player2Won: wasLocalWin = match.player2.id == localId
             default:          wasLocalWin = false
             }
-        case .local, .iMessage:
+        case .local, .iMessage, .crossPlay:
             wasLocalWin = nil
         }
         let submission = LeaderboardStats.recordMatch(
@@ -387,12 +395,57 @@ final class GameSession: ObservableObject {
     }
 
     func returnToMenu() {
+        closeCrossPlay()
         matchOrigin = .local
         currentGKMatch = nil
         route = .menu
     }
 
+    // MARK: - Cross-play (invite by link)
+
+    /// Display name for the host in a cross-play lobby: the Game Center alias
+    /// when signed in, otherwise a neutral localized "Archer".
+    var crossPlayName: String {
+        let gc = gameCenter.localPlayer?.displayName ?? ""
+        return gc.isEmpty ? String(localized: "Archer") : String(gc.prefix(16))
+    }
+
+    /// Open a cross-play session (host or guest) and route to its lobby screen.
+    func openCrossPlayLobby(format: MatchFormat, asGuest: Bool = false) {
+        closeCrossPlay()
+        let cp = CrossPlaySession(displayName: crossPlayName, asGuest: asGuest)
+        cp.isPlayable = { [weak self] m in
+            guard let self else { return false }
+            return ContentGate.isMatchPlayable(m, isAdultVerified: self.ageGate.isAdultVerified)
+        }
+        cp.onMatch = { [weak self, weak cp] match, isNew in
+            guard let self, cp != nil else { return }
+            self.matchOrigin = .crossPlay
+            self.currentGKMatch = nil
+            // An opponent shot that completes the match goes straight to results
+            // (the local player's own final shot is finished by GameView).
+            if match.isComplete, !isNew { self.finishMatch(match) } else { self.route = .game(match) }
+        }
+        crossPlay = cp
+        route = .crossPlayLobby(format)
+    }
+
+    func startCrossPlayMatch(format: MatchFormat) {
+        guard let cp = crossPlay else { return }
+        cp.hostStart(format: format, targetMode: effectiveTargetMode, host: localPlayer)
+    }
+
+    func closeCrossPlay() {
+        crossPlay?.onMatch = nil
+        crossPlay?.close()
+        crossPlay = nil
+    }
+
     func rematch(from match: Match) {
+        if matchOrigin == .crossPlay, let cp = crossPlay {
+            cp.requestRematch()
+            return
+        }
         // Preserve the original match's targetMode so a rematch always uses
         // the same target style (changing it mid-series would be jarring) —
         // unless the age gate forbids animal targets, in which case the

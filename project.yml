@@ -32,6 +32,9 @@ packages:
     from: "1.1.0"
   PinlineCore:
     path: PinlineCore
+  # Cross-play relay client (lobby, invite link/QR, typed channel).
+  TetherKit:
+    path: ../Tether/swift/TetherKit
 
 targets:
   Pinline:
@@ -56,6 +59,7 @@ targets:
       - package: MillerKit
       - package: PinlineCore
         product: PinlineCore
+      - package: TetherKit
       - target: PinlineMessages
     # Strip Finder xattrs (com.apple.provenance) from the built .app right
     # before codesign. iCloud / Documents tag every file with provenance

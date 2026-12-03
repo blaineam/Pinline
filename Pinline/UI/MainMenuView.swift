@@ -303,6 +303,18 @@ struct MainMenuView: View {
                 session.route = .lobby(selectedFormat)
             }
             MenuButton(
+                title: "Play with friends",
+                identifier: "menu.playWithFriends",
+                systemImage: "link",
+                accent: peepGreen
+            ) {
+                // Invite by link: friends on iOS or in any browser (e.g.
+                // Android) join an iOS host's lobby. Additive; Game Center
+                // and iMessage play are untouched.
+                haptics.uiSelect()
+                session.openCrossPlayLobby(format: selectedFormat)
+            }
+            MenuButton(
                 title: "Leaderboard",
                 identifier: "menu.leaderboard",
                 systemImage: "trophy.fill",
