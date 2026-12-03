@@ -57,6 +57,9 @@ public struct Player: Codable, Sendable, Equatable, Identifiable {
 
     /// Localize a stored player name if it is one of the built-in
     /// sentinels; any other name (a Game Center alias) is returned as-is.
+    /// PinlineCore's own resource bundle (tests with their own resources have a different `Bundle.module`).
+    static var coreResourceBundle: Bundle { .module }
+
     public static func localizedName(_ stored: String) -> String {
         switch stored {
         case "You": return String(localized: "You", bundle: .module)

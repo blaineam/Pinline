@@ -39,8 +39,8 @@ final class PlayerNameLocalizationTests: XCTestCase {
         let languages = ["de", "es", "fr", "it", "ja", "ko", "pt-BR", "zh-Hans"]
         for lang in languages {
             let path = try XCTUnwrap(
-                Bundle.module.path(forResource: lang, ofType: "lproj")
-                    ?? Bundle.module.path(forResource: lang.lowercased(), ofType: "lproj"),
+                Player.coreResourceBundle.path(forResource: lang, ofType: "lproj")
+                    ?? Player.coreResourceBundle.path(forResource: lang.lowercased(), ofType: "lproj"),
                 "no \(lang).lproj in PinlineCore's bundle")
             let bundle = try XCTUnwrap(Bundle(path: path))
             for key in keys {
