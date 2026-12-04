@@ -44,7 +44,7 @@ SCHEME="Pinline"
 PROJECT="Pinline.xcodeproj"
 TEST_ID="PinlineScreenshotUITests/ScreenshotUITests/testCaptureIMessageScene"
 DD="${CAP_DERIVED_DATA:-${TMPDIR:-/tmp}/pinline-store-shots-dd}"
-OUT="$ROOT/screenshots"
+OUT="${SHOTS_OUT:-$ROOT/screenshots}"
 WORK="${TMPDIR:-/tmp}/pinline-store-shots-$$"
 mkdir -p "$WORK"
 
