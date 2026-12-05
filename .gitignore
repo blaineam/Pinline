@@ -34,3 +34,5 @@ Pinline.xcodeproj/project.xcworkspace/xcshareddata/*
 !Pinline.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 Pinline.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/*
 !Pinline.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+
+soren-artifacts/
