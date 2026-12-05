@@ -1,0 +1,186 @@
+{
+ "targets": [
+  {
+   "key": "iphone-duo-cover",
+   "device": "${DEVICE_DUO_COVER}",
+   "boot": false,
+   "prepare": true,
+   "appearance": "light",
+   "baseArgs": "-AppleLanguages ({lang}) -AppleLocale {locale}",
+   "guard": {
+    "appName": "Pinline",
+    "strip": 0.032
+   },
+   "content": true,
+   "app": "com.blainemiller.pinline",
+   "locales": "${HANK_LOCALES}",
+   "base": ${HANK_BASE},
+   "scenes": [
+    {
+     "name": "menu",
+     "settleMs": 5000,
+     "content": true,
+     "attempts": 3,
+     "steps": [
+      {
+       "do": "launch",
+       "app": "com.blainemiller.pinline -pinlineScreenshotRoute menu {locale_args}"
+      }
+     ]
+    },
+    {
+     "name": "gameplay-olympic",
+     "settleMs": 12000,
+     "content": true,
+     "attempts": 3,
+     "steps": [
+      {
+       "do": "launch",
+       "app": "com.blainemiller.pinline -pinlineScreenshotRoute game-olympic {locale_args}"
+      }
+     ]
+    },
+    {
+     "name": "gameplay-animals",
+     "settleMs": 12000,
+     "content": true,
+     "attempts": 3,
+     "steps": [
+      {
+       "do": "launch",
+       "app": "com.blainemiller.pinline -pinlineScreenshotRoute game-animals {locale_args}"
+      }
+     ]
+    },
+    {
+     "name": "results",
+     "settleMs": 5000,
+     "content": true,
+     "attempts": 3,
+     "steps": [
+      {
+       "do": "launch",
+       "app": "com.blainemiller.pinline -pinlineScreenshotRoute results {locale_args}"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "iphone-duo-inner",
+   "device": "${DEVICE_DUO_INNER}",
+   "boot": false,
+   "prepare": true,
+   "appearance": "light",
+   "baseArgs": "-AppleLanguages ({lang}) -AppleLocale {locale}",
+   "guard": {
+    "appName": "Pinline",
+    "strip": 0.032
+   },
+   "content": true,
+   "app": "com.blainemiller.pinline",
+   "locales": "${HANK_LOCALES}",
+   "base": ${HANK_BASE},
+   "scenes": [
+    {
+     "name": "menu",
+     "settleMs": 5000,
+     "content": true,
+     "attempts": 3,
+     "steps": [
+      {
+       "do": "launch",
+       "app": "com.blainemiller.pinline -pinlineScreenshotRoute menu {locale_args}"
+      }
+     ]
+    },
+    {
+     "name": "gameplay-olympic",
+     "settleMs": 12000,
+     "content": true,
+     "attempts": 3,
+     "steps": [
+      {
+       "do": "launch",
+       "app": "com.blainemiller.pinline -pinlineScreenshotRoute game-olympic {locale_args}"
+      }
+     ]
+    },
+    {
+     "name": "gameplay-animals",
+     "settleMs": 12000,
+     "content": true,
+     "attempts": 3,
+     "steps": [
+      {
+       "do": "launch",
+       "app": "com.blainemiller.pinline -pinlineScreenshotRoute game-animals {locale_args}"
+      }
+     ]
+    },
+    {
+     "name": "results",
+     "settleMs": 5000,
+     "content": true,
+     "attempts": 3,
+     "steps": [
+      {
+       "do": "launch",
+       "app": "com.blainemiller.pinline -pinlineScreenshotRoute results {locale_args}"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "scenes": [
+  {
+   "name": "menu",
+   "settleMs": 5000,
+   "content": true,
+   "attempts": 3,
+   "steps": [
+    {
+     "do": "launch",
+     "app": "com.blainemiller.pinline -pinlineScreenshotRoute menu {locale_args}"
+    }
+   ]
+  },
+  {
+   "name": "gameplay-olympic",
+   "settleMs": 12000,
+   "content": true,
+   "attempts": 3,
+   "steps": [
+    {
+     "do": "launch",
+     "app": "com.blainemiller.pinline -pinlineScreenshotRoute game-olympic {locale_args}"
+    }
+   ]
+  },
+  {
+   "name": "gameplay-animals",
+   "settleMs": 12000,
+   "content": true,
+   "attempts": 3,
+   "steps": [
+    {
+     "do": "launch",
+     "app": "com.blainemiller.pinline -pinlineScreenshotRoute game-animals {locale_args}"
+    }
+   ]
+  },
+  {
+   "name": "results",
+   "settleMs": 5000,
+   "content": true,
+   "attempts": 3,
+   "steps": [
+    {
+     "do": "launch",
+     "app": "com.blainemiller.pinline -pinlineScreenshotRoute results {locale_args}"
+    }
+   ]
+  }
+ ]
+}
