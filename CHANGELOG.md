@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Untrusted match data is validated at decode time.** Matches from iMessage
+  bubbles, `pinline://match` links, Game Center and cross-play are now rejected
+  when `endIndex` / `arrowIndex` / shot count / shot `score` are out of range
+  (a crafted payload could crash the app through integer overflow or negative
+  indexing, or forge a score), and player names/ids are length-capped.
+- **Cross-play shot scripts are bounded.** `ShotSegment(wire:)` range-checks
+  every field (`Int(Double)` trapped on huge values), and replay caps segment
+  count and total simulated steps so a peer cannot hang or crash the receiver.
+- **Deep-link / bubble payload size cap** (128 KB) before base64/LZFSE decode.
+- `.gitignore` now excludes `.env`, `*.p8`, `*.p12`, `*.mobileprovision`, keys.
+- Added `SECURITY.md` and `SECURITY-AUDIT.md`.
+
 ## [1.3.5] - 2026-11-06
 
 No more crash when the audio output changes while Pinline is in the background.

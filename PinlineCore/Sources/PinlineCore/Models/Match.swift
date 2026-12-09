@@ -132,6 +132,28 @@ public struct Match: Codable, Sendable, Equatable, Identifiable {
         // every Game Center match and on iMessage bubbles from earlier
         // builds; those fall back to other slot-resolution paths.
         self.iMessageOriginatorId = try c.decodeIfPresent(String.self, forKey: .iMessageOriginatorId)
+        try validateUntrustedBounds(in: c)
+    }
+
+    /// Matches arrive from remote peers (iMessage bubbles, `pinline://`
+    /// links, Game Center, cross-play), so a decoded value is untrusted.
+    /// Out-of-range counters would otherwise trap on integer overflow /
+    /// negative indexing (`endIndex * arrowsPerEnd`), and an absurd `score`
+    /// both overflows `score(for:)` and forges a win. Limits are generous
+    /// (shoot-off adds a virtual end and extra arrows) but finite.
+    private func validateUntrustedBounds(in c: KeyedDecodingContainer<CodingKeys>) throws {
+        func bad(_ why: String) -> DecodingError {
+            DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: why))
+        }
+        guard (0...(format.endsCount + 16)).contains(endIndex) else { throw bad("endIndex out of range") }
+        guard (0...format.arrowsPerEnd).contains(arrowIndex) else { throw bad("arrowIndex out of range") }
+        let maxShots = totalArrowsPerPlayer + 64
+        for shots in shotsByPlayer.values {
+            guard shots.count <= maxShots else { throw bad("too many shots") }
+            for shot in shots {
+                guard (0...20).contains(shot.score) else { throw bad("shot score out of range") }
+            }
+        }
     }
 
     public func player(at slot: PlayerSlot) -> Player {

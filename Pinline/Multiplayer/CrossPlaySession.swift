@@ -244,6 +244,7 @@ final class CrossPlaySession: ObservableObject {
         guard let claimed = try? JSONDecoder().decode(Shot.self, from: Data(text.utf8)) else { notice = .rejected; return }
         if m.shotsByPlayer[opp]?.contains(where: { $0.id == claimed.id }) == true { return }   // duplicate after a resend
         guard m.currentShooter == opp, let station = MatchEngine.currentStation(for: m) else { return }
+        guard script.count <= ShotNet.maxScriptSegments else { notice = .rejected; return }
         let segments = script.compactMap(ShotSegment.init(wire:))
         guard segments.count == script.count,
               let mine = ShotNet.replay(station: station, endIndex: m.endIndex, arrowIndex: m.arrowIndex,
