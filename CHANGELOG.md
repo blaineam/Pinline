@@ -20,6 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Deep-link / bubble payload size cap** (128 KB) before base64/LZFSE decode.
 - `.gitignore` now excludes `.env`, `*.p8`, `*.p12`, `*.mobileprovision`, keys.
 - Added `SECURITY.md` and `SECURITY-AUDIT.md`.
+- **Per-shot validation and animal-content gate (rescan).** A decoded match's
+  shots are now range-checked (distance, wind, aim/hit, hold, pin, score <= 11)
+  because the opponent-shot replay feeds them straight into trajectory, flight
+  duration and scene placement. `Match.containsAnimalTargets` now also inspects
+  each shot's station, so an Olympic-mode match carrying animal-target shots can
+  no longer show animal content to a user who is not adult-verified.
 
 ## [1.3.5] - 2026-11-06
 

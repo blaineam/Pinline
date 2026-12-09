@@ -191,7 +191,14 @@ extension TargetMode {
 extension Match {
     /// True when this match's deterministic station sequence will include
     /// 3D animal targets.
-    public var containsAnimalTargets: Bool { targetMode.containsAnimalTargets }
+    public var containsAnimalTargets: Bool {
+        // A peer controls `shotsByPlayer`; the opponent-shot replay renders
+        // each shot's own station, so an Olympic-mode match carrying an
+        // animal-target shot would otherwise show animal content to an
+        // unverified user.
+        targetMode.containsAnimalTargets
+            || shotsByPlayer.values.contains { $0.contains { $0.station.target.isAnimal } }
+    }
 }
 
 // MARK: - Content gate

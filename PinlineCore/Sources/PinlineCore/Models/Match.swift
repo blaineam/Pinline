@@ -151,9 +151,27 @@ public struct Match: Codable, Sendable, Equatable, Identifiable {
         for shots in shotsByPlayer.values {
             guard shots.count <= maxShots else { throw bad("too many shots") }
             for shot in shots {
-                guard (0...20).contains(shot.score) else { throw bad("shot score out of range") }
+                // Highest real score is 11 (animal X ring); olympic tops at 10.
+                guard (0...11).contains(shot.score) else { throw bad("shot score out of range") }
+                try Self.validate(shot: shot, bad: bad)
             }
         }
+    }
+
+    /// Every number in a received shot feeds the opponent-shot replay
+    /// (trajectory, flight duration, scene placement) and the stats, so
+    /// out-of-range values from a hostile peer are rejected. Real stations
+    /// are 18-50 m with <= 5 m/s wind; the bounds below are far wider so no
+    /// legitimate or legacy payload is affected.
+    private static func validate(shot: Shot, bad: (String) -> DecodingError) throws {
+        guard (1.0...1000.0).contains(shot.station.distanceMeters) else { throw bad("shot distance out of range") }
+        guard abs(shot.station.wind.speedMetersPerSecond) <= 100 else { throw bad("shot wind out of range") }
+        guard abs(shot.aimOffset.xMeters) <= 1000, abs(shot.aimOffset.yMeters) <= 1000,
+              abs(shot.hitPoint.xMeters) <= 10_000, abs(shot.hitPoint.yMeters) <= 10_000
+        else { throw bad("shot aim/hit out of range") }
+        guard (0.0...10_000.0).contains(shot.holdSeconds) else { throw bad("shot hold out of range") }
+        guard (0...1000).contains(shot.chosenPinYards) else { throw bad("shot pin out of range") }
+        guard (0...1000).contains(shot.endIndex), (0...1000).contains(shot.arrowIndex) else { throw bad("shot index out of range") }
     }
 
     public func player(at slot: PlayerSlot) -> Player {
