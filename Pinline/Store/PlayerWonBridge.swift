@@ -16,7 +16,7 @@ final class PlayerWonEntitlement: PackEntitlementSource, @unchecked Sendable {
     private static let cacheKey = "pinline.playerWon.cached"
     private let access: SuiteAccess?
 
-    var isActive: Bool { lock.lock(); defer { lock.unlock() }; return covered }
+    var isActive: Bool { lock.withLock { covered } }
 
     /// `access` is nil when the verifier cannot be built (no bundled Apple
     /// root); the bridge then never unlocks anything, which is the safe side.
@@ -32,7 +32,7 @@ final class PlayerWonEntitlement: PackEntitlementSource, @unchecked Sendable {
         guard let access else { return isActive }
         await access.refresh()
         let now = await access.covers(bundleID: Self.bundleID)
-        lock.lock(); covered = now; lock.unlock()
+        lock.withLock { covered = now }
         defaults.set(now, forKey: Self.cacheKey)
         return now
     }

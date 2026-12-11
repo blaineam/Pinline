@@ -9656,49 +9656,49 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gilt für Solo-Runde, Pass-and-Play und Mit Freunden spielen. Ergebnisse auf Paket-Schießständen bleiben auf diesem Gerät."
+            "value": "Gilt für Solorunde, Pass & Play und Mit Freunden spielen. Ergebnisse auf Paket-Schießständen bleiben auf diesem Gerät."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se aplica a Ronda en solitario, Pasar y jugar y Jugar con amigos. Las puntuaciones en los campos de los paquetes se quedan en este dispositivo."
+            "value": "Se aplica a Ronda individual, Pasar y jugar y Jugar con amigos. Las puntuaciones en los campos de los paquetes se quedan en este dispositivo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "S'applique à Partie solo, Pass-and-play et Jouer entre amis. Les scores sur les pas de tir des packs restent sur cet appareil."
+            "value": "S'applique à Manche en solo, Chacun son tour et Jouer entre amis. Les scores sur les pas de tir des packs restent sur cet appareil."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vale per Round singolo, Pass-and-play e Gioca con gli amici. I punteggi sui campi dei pacchetti restano su questo dispositivo."
+            "value": "Vale per Round in solitaria, Passa e gioca e Gioca con gli amici. I punteggi sui campi dei pacchetti restano su questo dispositivo."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ソロラウンド、パス＆プレイ、フレンドとプレイに適用されます。パックの射場でのスコアはこのデバイスにのみ保存されます。"
+            "value": "ソロラウンド、パス＆プレイ、友だちと遊ぶに適用されます。パックの射場でのスコアはこのデバイスにのみ保存されます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "솔로 라운드, 패스 앤 플레이, 친구와 플레이에 적용됩니다. 팩 사격장의 점수는 이 기기에만 저장됩니다."
+            "value": "솔로 라운드, 번갈아 플레이, 친구와 플레이에 적용됩니다. 팩 사격장의 점수는 이 기기에만 저장됩니다."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vale para Rodada solo, Passar e jogar e Jogar com amigos. As pontuações nos campos dos pacotes ficam neste dispositivo."
+            "value": "Vale para Rodada solo, Passa e joga e Jogar com amigos. As pontuações nos campos dos pacotes ficam neste dispositivo."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "适用于单人回合、轮流游玩和与好友游玩。扩展包靶场的成绩只保存在本设备上。"
+            "value": "适用于单人回合、同机对战和和朋友一起玩。扩展包靶场的成绩只保存在本设备上。"
           }
         }
       }
