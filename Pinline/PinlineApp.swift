@@ -56,6 +56,8 @@ struct PinlineApp: App {
                     }
                     #endif
                     MainThreadWatchdog.start()
+                    PackStore.shared.attachPlayerWon(PlayerWonEntitlement.make())
+                    PackStore.shared.start()
                     await session.bootstrap()
                     audio.startAmbient()
                 }
@@ -76,6 +78,7 @@ struct PinlineApp: App {
                 // background-replay crash).
                 .onChange(of: scenePhase) { _, newPhase in
                     session.setScenePhaseActive(newPhase == .active)
+                    if newPhase == .active { Task { await PackStore.shared.refresh() } }
                 }
         }
     }

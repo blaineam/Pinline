@@ -82,15 +82,29 @@ public struct FreeClaimLedger: Sendable {
 
 // MARK: - Cached unlock set
 
-/// The last verified set of unlocked packs, so the app starts correct offline
-/// and so non-store code (vane colour, bow finish) can ask without StoreKit.
+/// The last verified answers, so the app starts correct offline and so
+/// non-store code (vane colour, bow finish) can ask without StoreKit.
 public struct PackUnlockCache {
     public static let key = "pinline.packs.unlocked"
+    public static let ownedKey = "pinline.packs.owned"
     private let defaults: UserDefaults
     public init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
+    private func read(_ key: String) -> Set<PackID> {
+        Set((defaults.stringArray(forKey: key) ?? []).compactMap(PackID.init(rawValue:)))
+    }
+    private func write(_ value: Set<PackID>, _ key: String) { defaults.set(value.map(\.rawValue).sorted(), forKey: key) }
+
+    /// Everything usable right now, including packs only a subscription covers.
     public var unlocked: Set<PackID> {
-        get { Set((defaults.stringArray(forKey: Self.key) ?? []).compactMap(PackID.init(rawValue:))) }
-        nonmutating set { defaults.set(newValue.map(\.rawValue).sorted(), forKey: Self.key) }
+        get { read(Self.key) }
+        nonmutating set { write(newValue, Self.key) }
+    }
+
+    /// Only what was bought or free-picked. A lapsed subscription must not
+    /// leave packs unlocked, so the store restarts from this set.
+    public var owned: Set<PackID> {
+        get { read(Self.ownedKey) }
+        nonmutating set { write(newValue, Self.ownedKey) }
     }
 }

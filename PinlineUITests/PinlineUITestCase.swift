@@ -40,7 +40,8 @@ class PinlineUITestCase: XCTestCase {
     func launch(route: String? = nil,
                 tutorialSeen: Bool = true,
                 age: Age? = nil,
-                ageRequester: String? = nil) -> XCUIApplication {
+                ageRequester: String? = nil,
+                extraArgs: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         var args = ["-UITestMode",
                     "-AppleLanguages", "(en)",
@@ -49,7 +50,7 @@ class PinlineUITestCase: XCTestCase {
         if let route { args += ["-UITestRoute", route] }
         if let age { args += ["-pinlineAgeGateOverride", age.rawValue] }
         if let ageRequester { args += ["-UITestAgeRequester", ageRequester] }
-        app.launchArguments = args
+        app.launchArguments = args + extraArgs
         app.launch()
         self.app = app
         return app

@@ -1,0 +1,15 @@
+{
+  "identifier" : "P1N11NE0",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    { "displayPrice" : "1.99", "familyShareable" : true, "internalID" : "PL_FINISHES", "localizations" : [ { "description" : "Five riser finishes", "displayName" : "Bow Finishes", "locale" : "en_US" } ], "productID" : "com.blainemiller.pinline.pack.finishes", "referenceName" : "Bow Finishes", "type" : "NonConsumable" },
+    { "displayPrice" : "1.99", "familyShareable" : true, "internalID" : "PL_VANES", "localizations" : [ { "description" : "Five more vane colours", "displayName" : "Vanes", "locale" : "en_US" } ], "productID" : "com.blainemiller.pinline.pack.vanes", "referenceName" : "Vanes", "type" : "NonConsumable" },
+    { "displayPrice" : "1.99", "familyShareable" : true, "internalID" : "PL_LADDER", "localizations" : [ { "description" : "Nine calm shots from 18 to 50 metres", "displayName" : "Distance Ladder", "locale" : "en_US" } ], "productID" : "com.blainemiller.pinline.pack.ladder", "referenceName" : "Distance Ladder", "type" : "NonConsumable" },
+    { "displayPrice" : "1.99", "familyShareable" : true, "internalID" : "PL_CROSSWIND", "localizations" : [ { "description" : "One distance, swinging wind", "displayName" : "Crosswind Course", "locale" : "en_US" } ], "productID" : "com.blainemiller.pinline.pack.crosswind", "referenceName" : "Crosswind Course", "type" : "NonConsumable" },
+    { "displayPrice" : "1.99", "familyShareable" : true, "internalID" : "PL_NIGHTFALL", "localizations" : [ { "description" : "A forest range after dark", "displayName" : "Nightfall", "locale" : "en_US" } ], "productID" : "com.blainemiller.pinline.pack.nightfall", "referenceName" : "Nightfall", "type" : "NonConsumable" },
+    { "displayPrice" : "1.99", "familyShareable" : true, "internalID" : "PL_TRAIL", "localizations" : [ { "description" : "3D animal targets on a woodland walk", "displayName" : "3D Trail", "locale" : "en_US" } ], "productID" : "com.blainemiller.pinline.pack.trail", "referenceName" : "3D Trail", "type" : "NonConsumable" }
+  ],
+  "settings" : {},
+  "subscriptionGroups" : [],
+  "version" : { "major" : 4, "minor" : 0 }
+}

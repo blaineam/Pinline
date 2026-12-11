@@ -8,7 +8,8 @@ final class FletchingColorTests: XCTestCase {
     private var snapshot: StandardDefaultsSnapshot!
 
     override func setUp() async throws {
-        snapshot = StandardDefaultsSnapshot(keys: ["pinline.fletchingColor"])
+        snapshot = StandardDefaultsSnapshot(keys: ["pinline.fletchingColor", "pinline.bowFinish",
+                                                    PackUnlockCache.key, PackUnlockCache.ownedKey])
     }
 
     override func tearDown() async throws {
@@ -24,6 +25,7 @@ final class FletchingColorTests: XCTestCase {
     }
 
     func testStampedPlayersNeverShareAColour() {
+        PackUnlockCache().unlocked = [.vanes]   // every colour is selectable here
         for color in FletchingColor.allCases {
             UserDefaults.standard.set(color.rawValue, forKey: "pinline.fletchingColor")
             for _ in 0..<100 {
@@ -37,6 +39,40 @@ final class FletchingColorTests: XCTestCase {
                 XCTAssertEqual(p2.bowColorHex, FletchingColor(rawValue: p2.fletchingColorRaw)!.bowColorHex)
             }
         }
+    }
+
+    func testLockedPaidVaneFallsBackToWhiteWithoutLosingTheChoice() {
+        UserDefaults.standard.set("teal", forKey: "pinline.fletchingColor")
+        XCTAssertEqual(FletchingColor.current(), .white)
+        XCTAssertEqual(UserDefaults.standard.string(forKey: "pinline.fletchingColor"), "teal", "the saved choice is kept")
+        PackUnlockCache().unlocked = [.vanes]
+        XCTAssertEqual(FletchingColor.current(), .teal)
+        PackUnlockCache().unlocked = [.ladder]
+        XCTAssertEqual(FletchingColor.current(), .white, "only the Vanes pack unlocks vanes")
+    }
+
+    func testOpponentNeverReceivesPaidVanes() {
+        UserDefaults.standard.set("white", forKey: "pinline.fletchingColor")
+        for _ in 0..<300 {
+            var p1 = Player.localGuest
+            var p2 = Player(id: "x", displayName: "x", fletchingColorRaw: "white")
+            FletchingColor.stampDistinctColors(p1: &p1, p2: &p2)
+            XCTAssertFalse(GearCatalog.isPaid(vane: p2.fletchingColorRaw), "random opponent colour must be free")
+        }
+        XCTAssertEqual(Set(FletchingColor.freeCases.map(\.rawValue)), Set(GearCatalog.freeVanes))
+    }
+
+    func testBowFinishAppliesOnlyWhenOwned() {
+        UserDefaults.standard.set("red", forKey: "pinline.fletchingColor")
+        UserDefaults.standard.set("gold", forKey: "pinline.bowFinish")
+        var p1 = Player.localGuest
+        var p2 = Player(id: "x", displayName: "x", fletchingColorRaw: "blue")
+        FletchingColor.stampDistinctColors(p1: &p1, p2: &p2)
+        XCTAssertEqual(p1.bowColorHex, FletchingColor.red.bowColorHex, "locked finish: bow follows the vanes as before")
+        PackUnlockCache().unlocked = [.finishes]
+        FletchingColor.stampDistinctColors(p1: &p1, p2: &p2)
+        XCTAssertEqual(p1.bowColorHex, "C9A227")
+        XCTAssertEqual(p2.bowColorHex, FletchingColor.blue.bowColorHex, "the opponent's bow is not affected")
     }
 
     func testExistingDistinctOpponentColourIsRespected() {

@@ -111,7 +111,9 @@ final class PackUnlockCacheTests: XCTestCase {
         var cache = PackUnlockCache(defaults: defaults)
         XCTAssertEqual(cache.unlocked, [])
         cache.unlocked = [.vanes, .ladder]
+        cache.owned = [.vanes]
         XCTAssertEqual(PackUnlockCache(defaults: defaults).unlocked, [.vanes, .ladder])
+        XCTAssertEqual(PackUnlockCache(defaults: defaults).owned, [.vanes], "bought and effective are kept apart")
     }
 }
 

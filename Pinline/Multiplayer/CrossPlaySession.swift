@@ -85,6 +85,9 @@ final class CrossPlaySession: ObservableObject {
     var onMatch: ((Match, _ isNewMatch: Bool) -> Void)?
     /// Called when a guest receives a match its age gate forbids (3D animals).
     var isPlayable: ((Match) -> Bool)?
+    /// The range a host rematch may keep (the host must still own the pack).
+    /// A guest never creates a match, so a guest is never gated.
+    var rangeForRematch: ((Match) -> String?)?
 
     private var lastShotMessage: ShooterMsg?
     private var lastPeerCount = 0
@@ -154,19 +157,20 @@ final class CrossPlaySession: ObservableObject {
 
     // MARK: host
 
-    func hostStart(format: MatchFormat, targetMode: TargetMode, host: Player) {
+    func hostStart(format: MatchFormat, targetMode: TargetMode, host: Player, rangePack: String? = nil) {
         var guest = Player(id: "tether.guest", displayName: helloName ?? lobby.guests.first?.name ?? "Guest",
                            avatarSymbol: "person.crop.circle.fill", bowColorHex: "2E63C8")
         var me = host
         FletchingColor.stampDistinctColors(p1: &me, p2: &guest)
         me.displayName = myName
-        let m = Match(format: format, player1: me, player2: guest, targetMode: targetMode)
+        let m = Match(format: format, player1: me, player2: guest, targetMode: targetMode, rangePack: rangePack)
         beginMatch(m)
     }
 
     func hostRematch() {
         guard mySlot == .one, let old = match else { return }
-        beginMatch(Match(format: old.format, player1: old.player1, player2: old.player2, targetMode: old.targetMode))
+        beginMatch(Match(format: old.format, player1: old.player1, player2: old.player2, targetMode: old.targetMode,
+                         rangePack: rangeForRematch?(old)))
     }
 
     func requestRematch() {

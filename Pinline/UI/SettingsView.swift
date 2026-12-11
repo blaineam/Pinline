@@ -18,6 +18,9 @@ struct SettingsView: View {
     /// per-shot push time. Stored as the raw string so the iMessage
     /// extension reads it via the same path.
     @AppStorage("pinline.fletchingColor") private var fletchingColor: String = "white"
+    @AppStorage("pinline.bowFinish") private var bowFinish: String = "match"
+    @ObservedObject private var packs = PackStore.shared
+    @State private var showPacks = false
 
     var body: some View {
         NavigationStack {
@@ -44,13 +47,16 @@ struct SettingsView: View {
                     // selected row in Settings also shows the
                     // current swatch beside the name.
                     NavigationLink {
-                        FletchingColorPickerList(selection: $fletchingColor)
+                        FletchingColorPickerList(selection: $fletchingColor,
+                                                 unlocked: packs.isUnlocked(.vanes),
+                                                 onLocked: { showPacks = true })
                     } label: {
                         HStack {
                             Text("Fletching")
                                 .foregroundStyle(.primary)
                             Spacer()
-                            let current = FletchingColor(rawValue: fletchingColor) ?? .white
+                            let current = FletchingColor(rawValue: GearCatalog.effectiveVane(
+                                saved: fletchingColor, unlocked: packs.unlocked)) ?? .white
                             Image(systemName: "circle.fill")
                                 .foregroundStyle(current.swiftUIColor)
                                 .shadow(color: .black.opacity(0.15), radius: 1)
@@ -60,10 +66,39 @@ struct SettingsView: View {
                         }
                     }
                     .accessibilityIdentifier("settings.fletching")
+                    NavigationLink {
+                        BowFinishPickerList(selection: $bowFinish,
+                                            unlocked: packs.isUnlocked(.finishes),
+                                            onLocked: { showPacks = true })
+                    } label: {
+                        HStack {
+                            Text("Bow finish")
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Text(BowFinishName.name(GearCatalog.effectiveFinish(saved: bowFinish, unlocked: packs.unlocked)))
+                                .foregroundStyle(.secondary)
+                                .accessibilityIdentifier("settings.bowFinish.value")
+                        }
+                    }
+                    .accessibilityIdentifier("settings.bowFinish")
                 } header: {
                     Text("Arrow")
                 } footer: {
                     Text("Colour of the vanes on your arrow — applied to all three so the in-flight arrow reads as your colour at any angle.")
+                        .font(.footnote)
+                }
+                Section {
+                    Button {
+                        haptics.uiSelect()
+                        showPacks = true
+                    } label: {
+                        Label("Packs", systemImage: "shippingbox")
+                    }
+                    .accessibilityIdentifier("settings.packs")
+                } header: {
+                    Text("Packs")
+                } footer: {
+                    Text("Optional extra gear and curated ranges. Every mode, scene and leaderboard is free.")
                         .font(.footnote)
                 }
                 Section("Sound") {
@@ -131,6 +166,10 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $showPacks) {
+                PackSheet(isPresented: $showPacks)
+                    .environmentObject(ageGate)
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
@@ -166,14 +205,22 @@ struct SettingsView: View {
 /// in the inline picker.
 private struct FletchingColorPickerList: View {
     @Binding var selection: String
+    /// Vanes pack owned (or covered). Paid colours stay visible when locked
+    /// and open the pack sheet instead of changing the setting.
+    let unlocked: Bool
+    let onLocked: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         List {
             ForEach(FletchingColor.allCases) { c in
                 Button {
-                    selection = c.rawValue
-                    dismiss()
+                    if c.isPaid && !unlocked {
+                        onLocked()
+                    } else {
+                        selection = c.rawValue
+                        dismiss()
+                    }
                 } label: {
                     HStack(spacing: 12) {
                         Image(systemName: "circle.fill")
@@ -183,7 +230,9 @@ private struct FletchingColorPickerList: View {
                         Text(c.displayName)
                             .foregroundStyle(.primary)
                         Spacer()
-                        if selection == c.rawValue {
+                        if c.isPaid && !unlocked {
+                            Image(systemName: "lock.fill").foregroundStyle(.secondary)
+                        } else if selection == c.rawValue {
                             Image(systemName: "checkmark")
                                 .foregroundStyle(.tint)
                                 .fontWeight(.semibold)
@@ -197,6 +246,67 @@ private struct FletchingColorPickerList: View {
             }
         }
         .navigationTitle("Fletching")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Display names for bow finishes (kept here so the catalog stays UI-free).
+enum BowFinishName {
+    static func name(_ finish: GearCatalog.BowFinish) -> String {
+        switch finish {
+        case .matchVanes: return String(localized: "Match vanes")
+        case .walnut:     return String(localized: "Walnut")
+        case .carbon:     return String(localized: "Carbon")
+        case .gold:       return String(localized: "Gold")
+        case .teal:       return String(localized: "Teal")
+        case .copper:     return String(localized: "Copper")
+        }
+    }
+
+    static func color(_ finish: GearCatalog.BowFinish) -> Color {
+        guard let hex = finish.hex, let v = UInt32(hex, radix: 16) else { return .gray }
+        return Color(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
+    }
+}
+
+/// Destination list for the `Bow finish` setting.
+private struct BowFinishPickerList: View {
+    @Binding var selection: String
+    let unlocked: Bool
+    let onLocked: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        List {
+            ForEach(GearCatalog.BowFinish.allCases, id: \.self) { f in
+                Button {
+                    if f.isPaid && !unlocked {
+                        onLocked()
+                    } else {
+                        selection = f.rawValue
+                        dismiss()
+                    }
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: f.isPaid ? "circle.fill" : "circle.lefthalf.filled")
+                            .font(.title3)
+                            .foregroundStyle(f.isPaid ? BowFinishName.color(f) : .white)
+                        Text(BowFinishName.name(f)).foregroundStyle(.primary)
+                        Spacer()
+                        if f.isPaid && !unlocked {
+                            Image(systemName: "lock.fill").foregroundStyle(.secondary)
+                        } else if selection == f.rawValue {
+                            Image(systemName: "checkmark").foregroundStyle(.tint).fontWeight(.semibold)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("bowFinish.option.\(f.rawValue)")
+                .accessibilityAddTraits(selection == f.rawValue ? .isSelected : [])
+            }
+        }
+        .navigationTitle("Bow finish")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
