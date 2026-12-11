@@ -54,7 +54,10 @@ final class PackUITests: PinlineUITestCase {
         openSettings()
         waitFor(button("settings.packs"))
         button("settings.fletching").tap()
-        waitFor(button("fletching.option.teal")).tap()
+        let teal = button("fletching.option.teal")
+        var swipes = 0
+        while !teal.isHittable && swipes < 6 { app.swipeUp(); swipes += 1 }
+        waitFor(teal).tap()
         waitFor(text("PackTitle"))
         button("PackDoneButton").tap()
     }
