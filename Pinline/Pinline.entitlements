@@ -15,6 +15,18 @@
          API, it only reads the cached verdict via AgeGateStore. -->
     <key>com.apple.developer.declared-age-range</key>
     <true/>
+    <!-- Optional packs. The Player Won subscription entitlement is shared
+         between the Miller games through this keychain access group (Apple's
+         own signed transaction, re-verified by every app). The key-value
+         store carries the one-time free pack pick to the player's other
+         devices. The iCloud key-value capability must be enabled on the
+         com.blainemiller.pinline App ID (automatic signing adds it). -->
+    <key>keychain-access-groups</key>
+    <array>
+        <string>$(AppIdentifierPrefix)com.blainemiller.suite</string>
+    </array>
+    <key>com.apple.developer.ubiquity-kvstore-identifier</key>
+    <string>$(TeamIdentifierPrefix)$(CFBundleIdentifier)</string>
     <!-- App Group entitlement is TEMPORARILY removed so the build can
          sign with the cached development profiles (which were issued
          BEFORE the App Group capability was added in the portal). The

@@ -27,6 +27,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   each shot's station, so an Olympic-mode match carrying animal-target shots can
   no longer show animal content to a user who is not adult-verified.
 
+### Added
+
+- **Optional packs (one-time, $1.99 each).** Pinline stays fully playable for
+  free: every mode, scene, target, vane colour and leaderboard it has today is
+  still free. Six optional, non-consumable packs add looks and curated ranges:
+  **Bow Finishes** (five riser finishes) and **Vanes** (five more vane
+  colours), plus the ranges **Distance Ladder**, **Crosswind Course**,
+  **Nightfall** and **3D Trail** (3D animal targets, adult-verified players
+  only, like the 3D Animals mode). More packs can be added over time without
+  an engine change. Nothing is consumable; no timers, ads or pay-to-win.
+- **One free pick.** Every player may keep any one pack for free. The choice is
+  made once, stored in the keychain and iCloud, and never changed.
+- **Player Won.** A Player Won subscription (from the shared `MillerSuite`
+  package) unlocks every pack while it lasts, including packs added later; packs
+  bought outright stay. Re-verified from Apple's own signed transactions.
+- **Paywall copy.** The pack sheet says plainly that everything paid is
+  optional and what it funds (nine languages).
+- **Range pick on the menu.** Solo round, Pass-and-play and Play with friends
+  can use a curated range. A locked range opens the pack sheet and never blocks
+  a round.
+
+### Rules worth knowing
+
+- Only the player who **starts** a game needs a pack. Anyone invited (iMessage,
+  Game Center, a friend link) joins and plays it free; a rematch needs the pack
+  only for the host.
+- Pack ranges change distance and wind, so their scores are **never** sent to
+  Game Center and never feed the cumulative stats; each range keeps its own
+  personal best on the device. Gear is cosmetic: no effect on the arrow, the
+  sight or the score. A random pass-and-play opponent never receives paid vanes.
+- Pinline was a paid app; people who bought it keep everything that was in it
+  (all of it is free for everyone now). Every new pack costs money for everyone.
+  `PackAccess.firstPaidBuild` must be set to the highest build in App Store
+  Connect + 1 before the freemium build ships.
+
 ## [1.3.5] - 2026-11-06
 
 No more crash when the audio output changes while Pinline is in the background.

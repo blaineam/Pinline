@@ -35,6 +35,9 @@ packages:
   # Cross-play relay client (lobby, invite link/QR, typed channel).
   TetherKit:
     path: ../Tether/swift/TetherKit
+  # Player Won subscription coverage (shared across the Miller games).
+  MillerSuite:
+    path: ../_shared/MillerSuite
 
 targets:
   Pinline:
@@ -60,6 +63,7 @@ targets:
       - package: PinlineCore
         product: PinlineCore
       - package: TetherKit
+      - package: MillerSuite
       - target: PinlineMessages
     # Strip Finder xattrs (com.apple.provenance) from the built .app right
     # before codesign. iCloud / Documents tag every file with provenance

@@ -176,6 +176,10 @@ sentinels — show `Player.localizedDisplayName`, never `displayName`.
 Code in `Shared/` and the files the extension borrows from `Pinline/`
 compile into BOTH targets, so their keys belong in both app catalogs.
 
+## Optional Packs
+
+The core game is free. Optional one-time packs (gear looks and curated ranges, $1.99 each, one free pick, unlocked by Player Won) are documented in [docs/PACKS.md](docs/PACKS.md).
+
 ## Capabilities Required
 
 Both targets need these enabled in **Signing & Capabilities** (Xcode regenerates
