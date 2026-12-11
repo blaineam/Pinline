@@ -40,8 +40,9 @@ public struct Player: Codable, Sendable, Equatable, Identifiable {
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.id = try c.decode(String.self, forKey: .id)
-        self.displayName = try c.decode(String.self, forKey: .displayName)
+        // Length-capped: Player data comes from remote peers.
+        self.id = String(try c.decode(String.self, forKey: .id).prefix(256))
+        self.displayName = String(try c.decode(String.self, forKey: .displayName).prefix(128))
         self.avatarSymbol = (try? c.decode(String.self, forKey: .avatarSymbol)) ?? "person.crop.circle.fill"
         self.bowColorHex = (try? c.decode(String.self, forKey: .bowColorHex)) ?? "C03030"
         self.fletchingColorRaw = (try? c.decode(String.self, forKey: .fletchingColorRaw)) ?? "white"

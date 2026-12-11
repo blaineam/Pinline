@@ -36,3 +36,13 @@ Pinline.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/*
 !Pinline.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 
 soren-artifacts/
+
+# Secrets / signing material must never be committed
+.env
+.env.*
+*.p8
+*.p12
+*.pem
+*.key
+*.mobileprovision
+*.cer

@@ -36,6 +36,9 @@ public enum MatchPayloadCodec {
     /// confused with the start of a legacy raw-JSON payload.
     private static let compressedPrefix = "z."
 
+    /// Hard cap on the encoded payload accepted by `decode`.
+    static let maxEncodedBytes = 128 * 1024
+
     /// Encode a Match into the string we drop into the URL query.
     /// Compresses when compression actually helps; otherwise falls back
     /// to raw-JSON base64 so we never make the payload larger than the
@@ -56,6 +59,10 @@ public enum MatchPayloadCodec {
     /// `Match`. Returns nil on any failure so callers can fall through
     /// to their existing "no payload" branch.
     public static func decode(_ string: String) -> Match? {
+        // The string can come from any app via a `pinline://` link; refuse
+        // anything beyond what a real bubble carries (~16 KB) before the
+        // base64 / LZFSE work.
+        guard string.utf8.count <= maxEncodedBytes else { return nil }
         if string.hasPrefix(compressedPrefix) {
             let base64 = String(string.dropFirst(compressedPrefix.count))
             guard let compressed = Data(base64Encoded: base64),

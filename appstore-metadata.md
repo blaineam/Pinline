@@ -67,7 +67,7 @@ archery,bow,compound,target,olympic,1v1,turn,bowhunt,arrow,wind,sport,pvp,duel,i
 Tap, hold, hold steady, loose. Read the wind. Pick the right pin. First to 30 wins — alone, online, or right inside iMessage with a friend.
 
 ## whats_new
-New: Play with friends. Choose Play with friends from the main menu, then share the invite link or QR code. Your friend taps it and joins your match right away, with no account needed. You take turns on the same wind, just like a regular match, and if the connection drops you will see a clear message. Pass-and-play, Game Center and iMessage matches work just like before.
+Security and stability: Pinline now safely rejects damaged or tampered match data from Messages, links and Play with friends, so a bad match can no longer crash the game or post a forged score.
 
 ## marketing_url
 https://wemiller.com/apps/pinline/

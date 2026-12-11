@@ -27,7 +27,13 @@ public struct ShotSegment: Codable, Sendable, Equatable {
     /// Wire form used by the web client: `[n, ax, ay, action, aid]`.
     public var wireArray: [Double] { [Double(n), ax, ay, Double(action), Double(aid)] }
     public init?(wire a: [Double]) {
-        guard a.count == 5 else { return nil }
+        // Untrusted peer input: `Int(Double)` traps on NaN / out-of-range
+        // values, so range-check every field before converting.
+        guard a.count == 5, a.allSatisfy({ $0.isFinite }),
+              (0...Double(ShotNet.maxSegmentSteps)).contains(a[0]),
+              abs(a[1]) <= 100, abs(a[2]) <= 100,
+              (0...2).contains(a[3]),
+              abs(a[4]) <= 1000 else { return nil }
         self.init(n: Int(a[0]), ax: a[1], ay: a[2], action: Int(a[3]), aid: Int(a[4]))
     }
 }
@@ -71,6 +77,11 @@ public enum ShotNet {
     /// Fixed sim step, shared by every peer.
     public static let dt: Double = 1.0 / 60.0
 
+    /// Upper bounds on a replayed input script (a remote peer controls it).
+    /// 60 000 steps is ~16 minutes of sim time, far beyond any real shot.
+    public static let maxSegmentSteps = 60_000
+    public static let maxScriptSegments = 2_000
+
     /// Per-shot sway seed both peers derive from the match seed (`range::shot_seed`).
     public static func shotSeed(rangeSeed: UInt64, endIndex: Int, arrowIndex: Int,
                                 slot: PlayerSlot, arrowsPerEnd: Int) -> UInt64 {
@@ -104,9 +115,13 @@ public enum ShotNet {
     /// Re-simulate a recorded script for one shot. Returns nil if it never fires.
     public static func replay(station: ShotStation, endIndex: Int, arrowIndex: Int,
                               seed: UInt64, script: [ShotSegment]) -> Shot? {
+        guard script.count <= maxScriptSegments else { return nil }
         let sim = ShotSim(station: station, endIndex: endIndex, arrowIndex: arrowIndex, seed: seed)
+        var totalSteps = 0
         outer: for seg in script {
             guard seg.n > 0 else { continue }
+            totalSteps += min(seg.n, maxSegmentSteps)
+            if totalSteps > maxSegmentSteps { return nil }   // CPU-exhaustion guard
             for i in 0..<seg.n {
                 sim.step(ax: seg.ax, ay: seg.ay, action: i == 0 ? seg.action : 0, aid: seg.aid)
                 if sim.stage == .fired { break outer }
