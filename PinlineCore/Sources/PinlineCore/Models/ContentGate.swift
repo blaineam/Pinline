@@ -197,7 +197,7 @@ extension Match {
         // each shot's own station, so an Olympic-mode match carrying an
         // animal-target shot would otherwise show animal content to an
         // unverified user.
-        targetMode.containsAnimalTargets
+        return targetMode.containsAnimalTargets
             || shotsByPlayer.values.contains { $0.contains { $0.station.target.isAnimal } }
     }
 }
