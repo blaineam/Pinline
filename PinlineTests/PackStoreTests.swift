@@ -134,9 +134,9 @@ final class PackStoreTests: XCTestCase {
         // Next launch, offline, no bundle answer yet: owned cache is only what was bought.
         XCTAssertEqual(PackUnlockCache(defaults: scratch.defaults).owned, [.vanes])
         let relaunch = make(FakeSource(original: nil))
-        XCTAssertEqual(relaunch.unlocked, Set(PackID.allCases), "effective cache until the next refresh")
+        XCTAssertEqual(relaunch.unlocked, [.vanes], "a relaunch with no bundle answer keeps only what was bought")
         await relaunch.refresh()
-        XCTAssertEqual(relaunch.unlocked, [], "the refresh drops what only the lapsed bundle unlocked")
+        XCTAssertEqual(relaunch.unlocked, [], "the refresh drops what only the lapsed bundle unlocked (nothing is owned in the source)")
     }
 
     func testSellsTheGameTiers() {
