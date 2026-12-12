@@ -230,88 +230,42 @@ struct PackSheet: View {
 
 // MARK: - Art
 
-/// Little painted previews so a pack reads at a glance. Drawn, not photographed,
-/// so they cost nothing and scale to any size.
+/// Real in-game scenes, captured from the range each pack adds, so the tile
+/// shows what you will actually be shooting at. Gear packs wear their colours
+/// over the same scene.
 private struct PackArt: View {
     let pack: PackID
 
     var body: some View {
-        ZStack {
-            background
-            foreground
+        ZStack(alignment: .bottom) {
+            Image("PackArt-\(pack.rawValue)")
+                .resizable()
+                .scaledToFill()
+            if let colors = swatchColors {
+                HStack(spacing: 6) {
+                    ForEach(colors.indices, id: \.self) { i in
+                        Circle().fill(colors[i]).frame(width: 22, height: 22)
+                            .overlay(Circle().stroke(.white.opacity(0.7), lineWidth: 1.5))
+                    }
+                }
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(.black.opacity(0.45), in: Capsule())
+                .padding(.bottom, 8)
+            }
         }
         .frame(maxWidth: .infinity)
         .clipped()
         .accessibilityHidden(true)
     }
 
-    private var background: some View {
-        switch pack {
-        case .finishes:  return AnyView(LinearGradient(colors: [Color(white: 0.16), Color(white: 0.1)], startPoint: .top, endPoint: .bottom))
-        case .vanes:     return AnyView(LinearGradient(colors: [Color(red: 0.1, green: 0.12, blue: 0.22), Color(red: 0.05, green: 0.06, blue: 0.12)], startPoint: .top, endPoint: .bottom))
-        case .ladder:    return AnyView(LinearGradient(colors: [Color(red: 0.12, green: 0.28, blue: 0.4), Color(red: 0.05, green: 0.12, blue: 0.2)], startPoint: .top, endPoint: .bottom))
-        case .crosswind: return AnyView(LinearGradient(colors: [Color(red: 0.2, green: 0.4, blue: 0.5), Color(red: 0.1, green: 0.2, blue: 0.3)], startPoint: .top, endPoint: .bottom))
-        case .nightfall: return AnyView(LinearGradient(colors: [Color(red: 0.04, green: 0.05, blue: 0.16), Color(red: 0.08, green: 0.16, blue: 0.14)], startPoint: .top, endPoint: .bottom))
-        case .trail:     return AnyView(LinearGradient(colors: [Color(red: 0.2, green: 0.35, blue: 0.16), Color(red: 0.1, green: 0.2, blue: 0.1)], startPoint: .top, endPoint: .bottom))
-        }
-    }
-
-    @ViewBuilder private var foreground: some View {
+    private var swatchColors: [Color]? {
         switch pack {
         case .finishes:
-            swatches([Color(red: 0.45, green: 0.3, blue: 0.18), Color(white: 0.22),
-                      Color(red: 0.95, green: 0.78, blue: 0.3), Color(red: 0.1, green: 0.65, blue: 0.65),
-                      Color(red: 0.8, green: 0.45, blue: 0.25)], size: 26)
+            return GearCatalog.BowFinish.allCases.compactMap(\.hex).map { Color(uiColor: UIColor(hex: $0)) }
         case .vanes:
-            swatches([.orange, .teal, .pink, .yellow, .cyan], size: 26)
-        case .ladder:
-            HStack(alignment: .bottom, spacing: 7) {
-                ForEach(0..<6, id: \.self) { i in
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(Color.white.opacity(0.35 + Double(i) * 0.1))
-                        .frame(width: 14, height: CGFloat(20 + i * 12))
-                }
-            }
-        case .crosswind:
-            ZStack {
-                ForEach(0..<3, id: \.self) { i in
-                    Image(systemName: "wind")
-                        .font(.system(size: 40 - CGFloat(i) * 8, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.85 - Double(i) * 0.2))
-                        .offset(x: CGFloat(i - 1) * 22, y: CGFloat(i - 1) * 24)
-                }
-            }
-        case .nightfall:
-            ZStack {
-                Image(systemName: "moon.stars.fill")
-                    .font(.system(size: 54))
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(Color(red: 1, green: 0.95, blue: 0.7), .white)
-                HStack(spacing: 4) {
-                    ForEach(0..<5, id: \.self) { i in
-                        Image(systemName: "tree.fill")
-                            .font(.system(size: CGFloat(12 + (i * 5) % 8)))
-                            .foregroundStyle(Color.black.opacity(0.55))
-                    }
-                }
-                .frame(maxHeight: .infinity, alignment: .bottom)
-            }
-        case .trail:
-            HStack(spacing: 14) {
-                Image(systemName: "pawprint.fill").font(.system(size: 28)).rotationEffect(.degrees(-20)).offset(y: 14)
-                Image(systemName: "pawprint.fill").font(.system(size: 36)).rotationEffect(.degrees(10))
-                Image(systemName: "pawprint.fill").font(.system(size: 28)).rotationEffect(.degrees(-10)).offset(y: -12)
-            }
-            .foregroundStyle(.white.opacity(0.8))
-        }
-    }
-
-    private func swatches(_ colors: [Color], size: CGFloat) -> some View {
-        HStack(spacing: 6) {
-            ForEach(colors.indices, id: \.self) { i in
-                Circle().fill(colors[i]).frame(width: size, height: size)
-                    .overlay(Circle().stroke(.white.opacity(0.25), lineWidth: 1))
-            }
+            return [.orange, .teal, .pink, .yellow, .cyan]
+        default:
+            return nil
         }
     }
 }
