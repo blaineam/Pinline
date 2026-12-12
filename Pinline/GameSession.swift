@@ -620,6 +620,9 @@ final class GameSession: ObservableObject {
     /// Used by capture-appstore-previews.sh. Read from UserDefaults so the
     /// caller can set it once via `-pinlineScreenshotRoute <name>` launch
     /// argument and we pick it up at bootstrap time.
+    /// Screenshot route "packs": the menu presents the pack sheet on appear.
+    var screenshotShowsPacks = false
+
     private func applyScreenshotRoute(_ name: String) {
         // Mark the session as screenshot-driven for ANY route — the
         // GameView's replay queue checks this and skips queuing the
@@ -645,6 +648,11 @@ final class GameSession: ObservableObject {
 
         case "lobby":
             route = .lobby(.classic)
+
+        case "packs":
+            // The pack sheet over the menu (IAP review screenshots).
+            route = .menu
+            screenshotShowsPacks = true
 
         case "game-olympic":
             // Mid-match Olympic shot. A few arrows recorded so the

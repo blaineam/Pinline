@@ -86,6 +86,21 @@
        "app": "com.blainemiller.pinline -pinlineScreenshotRoute results {locale_args}"
       }
      ]
+    },
+    {
+     "name": "packs",
+     "settleMs": 5000,
+     "settle": {
+      "maxChanged": 0.015
+     },
+     "content": true,
+     "attempts": 4,
+     "steps": [
+      {
+       "do": "launch",
+       "app": "com.blainemiller.pinline -pinlineScreenshotRoute packs {locale_args}"
+      }
+     ]
     }
    ]
   },
