@@ -51,8 +51,8 @@ PROCEDURAL EVERYTHING.
 The music doesn't loop the same way twice. The wind never blows the same
 direction twice in a row. Every match is its own.
 
-NO ADS. NO SUBSCRIPTIONS. NO IAP.
-One purchase, every feature, forever.
+FREE TO PLAY, OPTIONAL EXTRAS.
+Every mode, scene, target and leaderboard is free. Optional one-time packs ($1.99 each, in-app purchase) add looks and curated ranges: Bow Finishes and Vanes (colours), plus the Distance Ladder, Crosswind Course, Nightfall and 3D Trail ranges. Pick one pack free, once. A Player Won subscription (optional) unlocks every pack while you subscribe. No ads, no timers, and nothing you buy changes how the game plays.
 
 Privacy: Pinline uses Game Center for online matchmaking and the global
 leaderboard. We don't run servers. We don't collect telemetry. We can't
@@ -67,7 +67,7 @@ archery,bow,compound,target,olympic,1v1,turn,bowhunt,arrow,wind,sport,pvp,duel,i
 Tap, hold, hold steady, loose. Read the wind. Pick the right pin. First to 30 wins — alone, online, or right inside iMessage with a friend.
 
 ## whats_new
-Security and stability: Pinline now safely rejects damaged or tampered match data from Messages, links and Play with friends, so a bad match can no longer crash the game or post a forged score.
+Pinline is now free to download. Everything you could already do stays free. New optional one-time packs add bow finishes, vane colours and curated ranges (Distance Ladder, Crosswind Course, Nightfall, 3D Trail), and you can pick one pack free. A Player Won subscription is optional and unlocks every pack while subscribed.
 
 ## marketing_url
 https://wemiller.com/apps/pinline/
@@ -90,4 +90,4 @@ new_territories: yes
 
 ## price
 <!-- Base-territory (USA) customer price — applied by: rocket price "Pinline" --apply -->
-4.99
+free
