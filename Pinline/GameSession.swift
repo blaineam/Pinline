@@ -622,6 +622,8 @@ final class GameSession: ObservableObject {
     /// argument and we pick it up at bootstrap time.
     /// Screenshot route "packs": the menu presents the pack sheet on appear.
     var screenshotShowsPacks = false
+    /// Pack-sheet artwork: hold the bow mid-draw so its colours are visible.
+    var screenshotShowsRig = false
 
     private func applyScreenshotRoute(_ name: String) {
         // Mark the session as screenshot-driven for ANY route — the
@@ -671,6 +673,7 @@ final class GameSession: ObservableObject {
             let match = Match(format: .classic, player1: star, player2: villain,
                               targetMode: .olympic, rangeSeed: 4242)
             matchOrigin = .local
+            screenshotShowsRig = true
             route = .game(match)
 
         case "game-olympic":

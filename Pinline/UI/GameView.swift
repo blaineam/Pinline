@@ -384,10 +384,17 @@ struct GameView: View {
             station: station,
             endIndex: match.endIndex,
             arrowIndex: match.arrowIndex,
+            config: session.screenshotShowsRig
+                ? DrawConfig(drawDuration: 25, holdToOverdraw: 600, baseSwayRadiusMeters: 0, swayGrowthPerSecond: 0)
+                : .default,
             // Cross-play: fixed-step pure sim, seeded identically on both peers.
             deterministicSeed: crossPlay == nil ? nil : ShotNet.shotSeed(for: match)
         )
         shotEngine = engine
+        if session.screenshotShowsRig {
+            // Pack-sheet artwork: a slow draw so the bow is in view, unzoomed.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { engine.beginDraw() }
+        }
         lastShot = nil
         arrowFlying = false
         sightZoomed = false
