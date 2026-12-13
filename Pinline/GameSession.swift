@@ -620,6 +620,11 @@ final class GameSession: ObservableObject {
     /// Used by capture-appstore-previews.sh. Read from UserDefaults so the
     /// caller can set it once via `-pinlineScreenshotRoute <name>` launch
     /// argument and we pick it up at bootstrap time.
+    /// Screenshot route "packs": the menu presents the pack sheet on appear.
+    var screenshotShowsPacks = false
+    /// Pack-sheet artwork: hold the bow mid-draw so its colours are visible.
+    var screenshotShowsRig = false
+
     private func applyScreenshotRoute(_ name: String) {
         // Mark the session as screenshot-driven for ANY route — the
         // GameView's replay queue checks this and skips queuing the
@@ -645,6 +650,31 @@ final class GameSession: ObservableObject {
 
         case "lobby":
             route = .lobby(.classic)
+
+        case "packs":
+            // The pack sheet over the menu (IAP review screenshots).
+            route = .menu
+            screenshotShowsPacks = true
+
+        case "pack-ladder", "pack-crosswind", "pack-nightfall", "pack-trail":
+            // A real round on each paid range, for the pack-sheet artwork.
+            let slug = String(name.dropFirst("pack-".count))
+            let match = Match(format: .classic, player1: hero, player2: villain,
+                              targetMode: slug == "trail" ? .animalsOnly : .olympic,
+                              rangeSeed: 4242, rangePack: slug)
+            matchOrigin = .local
+            route = .game(match)
+
+        case "pack-finishes", "pack-vanes":
+            // The game with the paid finish / vane colour on the hero's bow.
+            var star = hero
+            if name == "pack-finishes" { star.bowColorHex = GearCatalog.BowFinish.gold.hex ?? "C9A227" }
+            else { star.fletchingColorRaw = "pink"; star.bowColorHex = "E0457B" }
+            let match = Match(format: .classic, player1: star, player2: villain,
+                              targetMode: .olympic, rangeSeed: 4242)
+            matchOrigin = .local
+            screenshotShowsRig = true
+            route = .game(match)
 
         case "game-olympic":
             // Mid-match Olympic shot. A few arrows recorded so the

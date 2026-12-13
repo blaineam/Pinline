@@ -51,6 +51,7 @@ struct MainMenuView: View {
         .onAppear {
             pinlog("MainMenuView.onAppear")
             animateIn()
+            if session.screenshotShowsPacks { showPacks = true }
             pinlog("MainMenuView.onAppear DONE")
         }
         .sheet(isPresented: $showSettings) {
