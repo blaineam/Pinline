@@ -60,6 +60,9 @@ Game Center を使用します。当社はサーバーを運用せず、テレ�
 
 iPhone と iPad に対応。iOS 17 以降が必要です。
 
+利用規約 (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+プライバシーポリシー: https://wemiller.com/privacy/
+
 ## keywords
 アーチェリー,弓道,弓,アーチェリー ゲーム,的当て,オリンピック,対戦,ターン制,矢,狩猟,風,スポーツ,pvp,決闘,imessage
 

@@ -46,6 +46,9 @@ Privacidad: Pinline usa Game Center para el emparejamiento en línea y la clasif
 
 Diseñado para iPhone y iPad, iOS 17 o posterior.
 
+Términos de uso (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Política de privacidad: https://wemiller.com/privacy/
+
 ## keywords
 tiro con arco,arco,flechas,diana,puntería,deporte,duelo,por turnos,multijugador,olímpico,caza
 

@@ -60,6 +60,9 @@ see your matches.
 
 Built for iPhone and iPad, iOS 17 or later.
 
+Terms of Use (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Privacy Policy: https://wemiller.com/privacy/
+
 ## keywords
 archery,bow,compound,target,olympic,1v1,turn,bowhunt,arrow,wind,sport,pvp,duel,imessage,gamecenter
 

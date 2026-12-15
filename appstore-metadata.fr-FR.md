@@ -53,6 +53,9 @@ Confidentialité : Pinline utilise Game Center pour les parties en ligne et le c
 
 Conçu pour iPhone et iPad, iOS 17 ou version ultérieure.
 
+Conditions d'utilisation (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Politique de confidentialité: https://wemiller.com/privacy/
+
 ## keywords
 tir à l'arc,arc,archerie,cible,flèche,duel,sport,tournoi,précision,visée,arc classique,1v1
 

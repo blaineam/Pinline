@@ -46,6 +46,9 @@ Datenschutz: Pinline nutzt Game Center für Online-Matchmaking und die weltweite
 
 Entwickelt für iPhone und iPad, iOS 17 oder neuer.
 
+Nutzungsbedingungen (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Datenschutzerklärung: https://wemiller.com/privacy/
+
 ## keywords
 Bogenschießen,Bogen,Compound,Zielscheibe,olympisch,Duell,Pfeil,Wind,Sport,pvp,Bogenjagd
 

@@ -46,6 +46,9 @@ Privacidade: o Pinline usa o Game Center para as partidas online e o ranking glo
 
 Feito para iPhone e iPad, iOS 17 ou posterior.
 
+Termos de Uso (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Política de Privacidade: https://wemiller.com/privacy/
+
 ## keywords
 tiro com arco,arco,flecha,alvo,olímpico,duelo,pvp,1v1,esporte,pontaria,vento,caça,mira,arqueiro
 

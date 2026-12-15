@@ -46,6 +46,9 @@ Pinline 是两位好友用弓箭一决高下最简单的方式。
 
 专为 iPhone 和 iPad 打造，需 iOS 17 或更高版本。
 
+使用条款 (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+隐私政策: https://wemiller.com/privacy/
+
 ## keywords
 射箭,弓箭,弓,复合弓,反曲弓,射击,箭,靶,对战,双人,回合,风,体育,竞技,狩猎
 

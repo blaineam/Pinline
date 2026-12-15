@@ -46,6 +46,9 @@ Pinline은 친구와의 모든 승부를 활 한 자루로 끝내는 가장 간�
 
 iPhone과 iPad용, iOS 17 이상.
 
+이용 약관 (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+개인정보 처리방침: https://wemiller.com/privacy/
+
 ## keywords
 양궁,활,컴파운드,과녁,올림픽,화살,1대1,턴제,대전,듀얼,스포츠게임,바람,사냥,활쏘기,멀티플레이
 

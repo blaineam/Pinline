@@ -46,6 +46,9 @@ Privacy: Pinline usa Game Center per le partite online e per la classifica globa
 
 Realizzato per iPhone e iPad, iOS 17 o successivo.
 
+Termini di utilizzo (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Informativa sulla privacy: https://wemiller.com/privacy/
+
 ## keywords
 tiro con l'arco,arco,arco compound,bersaglio,duello,turni,frecce,vento,sport,pvp,olimpico
 
