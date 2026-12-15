@@ -63,7 +63,7 @@ tir à l'arc,arc,archerie,cible,flèche,duel,sport,tournoi,précision,visée,arc
 Touchez, maintenez, stabilisez, lâchez. Lisez le vent. Choisissez le bon drapeau. Premier à 30 gagne — seul, en ligne ou dans iMessage avec un ami.
 
 ## whats_new
-Pinline est désormais gratuit. Tout ce que vous pouviez déjà faire reste gratuit. De nouveaux packs facultatifs à achat unique ajoutent des finitions d'arc, des couleurs d'empennage et des parcours choisis (Échelle de distances, Parcours plein vent, Tombée de la nuit, Piste 3D), et vous pouvez choisir un pack gratuit. L'abonnement Player Won est facultatif et débloque tous les packs tant que vous êtes abonné.
+Corrige l'achat des packs optionnels et ajoute des liens vers les Conditions d'utilisation et la Politique de confidentialité dans la fenêtre des packs. Les fonctions payantes restent entièrement facultatives et le jeu gratuit ne change pas.
 
 ## marketing_url
 https://wemiller.com/apps/pinline/

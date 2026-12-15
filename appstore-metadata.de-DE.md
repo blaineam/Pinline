@@ -56,7 +56,7 @@ Bogenschießen,Bogen,Compound,Zielscheibe,olympisch,Duell,Pfeil,Wind,Sport,pvp,B
 Tippen, halten, ruhig zielen, loslassen. Wind lesen. Pin wählen. Wer zuerst 30 hat, gewinnt – allein, online oder direkt in iMessage.
 
 ## whats_new
-Pinline ist jetzt kostenlos. Alles, was du schon konntest, bleibt gratis. Neue optionale Einmal-Pakete bieten Bogen-Finishes, Federfarben und kuratierte Ranges (Distanzleiter, Seitenwind-Parcours, Nachtanbruch, 3D-Pfad), und ein Paket wählst du gratis. Ein Player-Won-Abo ist optional und schaltet alle Pakete frei, solange du abonniert bist.
+Behebt, dass sich die optionalen Pakete nicht kaufen ließen, und ergänzt Links zu den Nutzungsbedingungen und zur Datenschutzerklärung im Paket-Fenster. Bezahlfunktionen bleiben völlig optional, das kostenlose Spiel ist unverändert.
 
 ## marketing_url
 https://wemiller.com/apps/pinline/

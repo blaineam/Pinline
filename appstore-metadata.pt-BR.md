@@ -56,7 +56,7 @@ tiro com arco,arco,flecha,alvo,olímpico,duelo,pvp,1v1,esporte,pontaria,vento,ca
 Toque, segure, firme, solte. Leia o vento. Escolha o taco certo. Primeiro a 30 vence — sozinho, online ou no iMessage com um amigo.
 
 ## whats_new
-O Pinline agora é grátis. Tudo o que você já podia fazer continua grátis. Novos pacotes opcionais de compra única acrescentam acabamentos do arco, cores das penas e campos selecionados (Escada de Distâncias, Percurso de Vento Cruzado, Anoitecer, Trilha 3D), e você pode escolher um pacote grátis. A assinatura Player Won é opcional e libera todos os pacotes enquanto você for assinante.
+Corrige a compra dos pacotes opcionais e adiciona links para os Termos de Uso e a Política de Privacidade na tela de pacotes. Os recursos pagos continuam totalmente opcionais e o jogo gratuito não muda.
 
 ## marketing_url
 https://wemiller.com/apps/pinline/

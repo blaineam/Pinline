@@ -56,7 +56,7 @@ tiro con l'arco,arco,arco compound,bersaglio,duello,turni,frecce,vento,sport,pvp
 Tocca, tieni, resta fermo, rilascia. Leggi il vento. Scegli la buca giusta. Vince chi arriva a 30: da solo, online o in iMessage con un amico.
 
 ## whats_new
-Pinline ora è gratis. Tutto ciò che potevi già fare resta gratis. Nuovi pacchetti facoltativi a pagamento unico aggiungono finiture dell'arco, colori delle alette e campi di tiro selezionati (Scala delle distanze, Percorso con vento laterale, Calar della notte, Sentiero 3D), e puoi scegliere un pacchetto gratis. L'abbonamento a Player Won è facoltativo e sblocca tutti i pacchetti finché sei abbonato.
+Corregge l'acquisto dei pacchetti opzionali e aggiunge i link ai Termini di utilizzo e all'Informativa sulla privacy nella schermata dei pacchetti. Le funzioni a pagamento restano del tutto facoltative e il gioco gratuito non cambia.
 
 ## marketing_url
 https://wemiller.com/apps/pinline/

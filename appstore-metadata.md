@@ -70,7 +70,7 @@ archery,bow,compound,target,olympic,1v1,turn,bowhunt,arrow,wind,sport,pvp,duel,i
 Tap, hold, hold steady, loose. Read the wind. Pick the right pin. First to 30 wins — alone, online, or right inside iMessage with a friend.
 
 ## whats_new
-Pinline is now free to download. Everything you could already do stays free. New optional one-time packs add bow finishes, vane colours and curated ranges (Distance Ladder, Crosswind Course, Nightfall, 3D Trail), and you can pick one pack free. A Player Won subscription is optional and unlocks every pack while subscribed.
+Fixes the optional packs so they can be purchased, and adds Terms of Use and Privacy Policy links to the pack sheet. Paid features stay completely optional and the free game is unchanged.
 
 ## marketing_url
 https://wemiller.com/apps/pinline/
