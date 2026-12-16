@@ -56,7 +56,7 @@ tiro con l'arco,arco,arco compound,bersaglio,duello,turni,frecce,vento,sport,pvp
 Tocca, tieni, resta fermo, rilascia. Leggi il vento. Scegli la buca giusta. Vince chi arriva a 30: da solo, online o in iMessage con un amico.
 
 ## whats_new
-Corregge l'acquisto dei pacchetti opzionali e aggiunge i link ai Termini di utilizzo e all'Informativa sulla privacy nella schermata dei pacchetti. Le funzioni a pagamento restano del tutto facoltative e il gioco gratuito non cambia.
+Aggiunge altri tre pacchetti opzionali: Scala delle distanze, Nightfall e Vanes. Le funzioni a pagamento restano del tutto facoltative e il gioco gratuito non cambia.
 
 ## marketing_url
 https://wemiller.com/apps/pinline/

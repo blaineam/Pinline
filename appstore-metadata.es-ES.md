@@ -56,7 +56,7 @@ tiro con arco,arco,flechas,diana,puntería,deporte,duelo,por turnos,multijugador
 Toca, mantén, afina y suelta. Lee el viento. Elige el palo. El primero en llegar a 30 gana: solo, en línea o con un amigo en iMessage.
 
 ## whats_new
-Corrige las compras de los paquetes opcionales y añade enlaces a los Términos de uso y a la Política de privacidad en la hoja de paquetes. Las funciones de pago siguen siendo totalmente opcionales y el juego gratuito no cambia.
+Añade tres paquetes opcionales más: Escalera de distancias, Nightfall y Vanes. Las funciones de pago son totalmente opcionales y el juego gratuito no cambia.
 
 ## marketing_url
 https://wemiller.com/apps/pinline/

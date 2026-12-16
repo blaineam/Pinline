@@ -63,7 +63,7 @@ tir à l'arc,arc,archerie,cible,flèche,duel,sport,tournoi,précision,visée,arc
 Touchez, maintenez, stabilisez, lâchez. Lisez le vent. Choisissez le bon drapeau. Premier à 30 gagne — seul, en ligne ou dans iMessage avec un ami.
 
 ## whats_new
-Corrige l'achat des packs optionnels et ajoute des liens vers les Conditions d'utilisation et la Politique de confidentialité dans la fenêtre des packs. Les fonctions payantes restent entièrement facultatives et le jeu gratuit ne change pas.
+Ajoute trois packs optionnels : Échelle de distances, Nightfall et Vanes. Les fonctions payantes restent entièrement facultatives et le jeu gratuit ne change pas.
 
 ## marketing_url
 https://wemiller.com/apps/pinline/
