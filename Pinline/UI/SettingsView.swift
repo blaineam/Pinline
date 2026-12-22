@@ -92,7 +92,7 @@ struct SettingsView: View {
                         haptics.uiSelect()
                         showPacks = true
                     } label: {
-                        Label("Packs", systemImage: "shippingbox")
+                        Label("Packs and plans", systemImage: "shippingbox")
                     }
                     .accessibilityIdentifier("settings.packs")
                 } header: {
