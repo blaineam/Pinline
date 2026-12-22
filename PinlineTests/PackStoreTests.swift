@@ -45,6 +45,17 @@ final class PackStoreTests: XCTestCase {
                   bundles: bundles)
     }
 
+    /// Who is never offered the plans. A bought pack is read from the App Store itself when the offer is due.
+    func testBuyersAreNeverOfferedThePlans() async {
+        let fresh = make(FakeSource(original: String(PackAccess.firstPaidBuild)))
+        await fresh.refresh()
+        XCTAssertFalse(fresh.hasPaid)
+        let earlier = make(FakeSource(original: "5"))
+        await earlier.refresh()
+        XCTAssertTrue(earlier.hasPaid, "bought the game while it had a price")
+        XCTAssertTrue(make(FakeSource(), bundles: [ActiveBundle()]).hasPaid)
+    }
+
     func testNewInstallStartsLockedEvenForAnOldBuyer() async {
         let fresh = make(FakeSource(original: String(PackAccess.firstPaidBuild)))
         await fresh.refresh()
