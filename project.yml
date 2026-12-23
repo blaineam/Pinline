@@ -231,3 +231,19 @@ schemes:
         - Pinline
       targets:
         - PinlineUITests
+
+  # App Review screenshot of the Ultimate Lifetime: the real pack sheet against the local StoreKit configuration
+  # (Tools/review-shot/run-pack-review-shot.sh, guest only).
+  PinlineReview:
+    build:
+      targets:
+        Pinline: all
+        PinlineUITests: [test]
+    run:
+      config: Debug
+      storeKitConfiguration: Pinline.storekit
+    test:
+      config: Debug
+      storeKitConfiguration: Pinline.storekit
+      targets:
+        - PinlineUITests
