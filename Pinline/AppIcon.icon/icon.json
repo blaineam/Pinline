@@ -7,7 +7,7 @@
       "layers" : [
         {
           "glass" : true,
-          "image-name" : "arrow.svg",
+          "image-name" : "arrow.png",
           "name" : "Arrow"
         }
       ],
@@ -25,7 +25,7 @@
       "layers" : [
         {
           "glass" : true,
-          "image-name" : "target.svg",
+          "image-name" : "target.png",
           "name" : "Target"
         }
       ],
