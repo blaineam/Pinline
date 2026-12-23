@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="Pinline/Assets.xcassets/AppIcon.appiconset/icon-1024.png" width="160" alt="Pinline" />
+<img src="scripts/icon/icon-1024.png" width="160" alt="Pinline" />
 
 # Pinline
 
