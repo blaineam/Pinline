@@ -3,7 +3,7 @@
 // scripts/generate-icon.swift
 //
 // Renders the Pinline app icon as a 1024×1024 PNG and writes it to
-// Pinline/Assets.xcassets/AppIcon.appiconset/icon-1024.png.
+// scripts/icon/icon-1024.png.
 //
 // Design: arrow piercing a stylized 5-ring bullseye against a deep navy field.
 // Pure code so it's deterministic, regenerable, and tweakable.
@@ -248,9 +248,8 @@ func generateAll() {
 
     // — App icon set (square) ————————————————————————————————
     let appIconDir = projectRoot
-        .appendingPathComponent("Pinline")
-        .appendingPathComponent("Assets.xcassets")
-        .appendingPathComponent("AppIcon.appiconset")
+        .appendingPathComponent("scripts")
+        .appendingPathComponent("icon")
     try? FileManager.default.createDirectory(at: appIconDir, withIntermediateDirectories: true)
 
     // (pixelSize, filename). Same square art rendered at every slot Apple
@@ -259,23 +258,7 @@ func generateAll() {
     // an iPad build; the rest (Settings/Notifications/Spotlight on iPad)
     // are optional but polish-worth.
     let appSizes: [(Int, String)] = [
-        // iPhone
-        (40,   "icon-20@2x.png"),
-        (60,   "icon-20@3x.png"),
-        (58,   "icon-29@2x.png"),
-        (87,   "icon-29@3x.png"),
-        (80,   "icon-40@2x.png"),
-        (120,  "icon-40@3x.png"),
-        (120,  "icon-60@2x.png"),
-        (180,  "icon-60@3x.png"),
-        // iPad
-        (20,   "icon-20.png"),       // 20@1x
-        (29,   "icon-29.png"),       // 29@1x
-        (40,   "icon-40.png"),       // 40@1x
-        (76,   "icon-76.png"),       // 76@1x
-        (152,  "icon-152.png"),      // 76@2x  ← App Store requires this
-        (167,  "icon-167.png"),      // 83.5@2x ← App Store requires this (iPad Pro)
-        // App Store marketing
+        // The app ships AppIcon.icon; this flat picture is for the README and other flat uses.
         (1024, "icon-1024.png")
     ]
     var written = Set<String>()

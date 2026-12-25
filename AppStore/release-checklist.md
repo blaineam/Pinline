@@ -6,7 +6,7 @@
 - [ ] App Store Connect → Game Center → enable, create leaderboard `pinline.global.wins`
 - [ ] Apple Developer → register the bundle ID, enable Game Center + App Groups (no group needed yet but reserve `group.com.blainemiller.pinline`)
 - [ ] Set Team ID in `project.yml` and regenerate
-- [ ] Add app icon (1024 + all sizes) to `Pinline/Assets.xcassets/AppIcon.appiconset`
+- [ ] App icon is `Pinline/AppIcon.icon` (Icon Composer), one file for every size and platform
 - [ ] Add Messages icon set to `PinlineMessages/Assets.xcassets/iMessage App Icon.stickersiconset`
 - [ ] Add Launch background color to `Pinline/Assets.xcassets/LaunchBackground.colorset`
 
