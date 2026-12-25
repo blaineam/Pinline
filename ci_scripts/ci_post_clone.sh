@@ -7,6 +7,11 @@ set -euo pipefail
 # before Xcode Cloud looks for it, or the build fails with
 # "Project Pinline.xcodeproj does not exist at the root of the repository".
 
+# Stop at once when this version is already on sale (shared guard, pinned). Goes on if it can't be fetched.
+if guard=$(curl -fsSL --max-time 20 https://raw.githubusercontent.com/blaineam/ark/269cfb610acf7041a0ebe5f9124fed78f88bf99e/ci/xcc-version-guard.sh); then
+  bash -c "$guard" xcc-version-guard "${CI_PRIMARY_REPOSITORY_PATH:-.}" || exit 1
+fi
+
 echo "=== Pinline: Xcode Cloud post-clone ==="
 
 cd "$CI_PRIMARY_REPOSITORY_PATH"
