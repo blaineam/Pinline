@@ -2,14 +2,222 @@
   "identifier" : "P1N11NE0",
   "nonRenewingSubscriptions" : [],
   "products" : [
-    { "displayPrice" : "1.99", "familyShareable" : true, "internalID" : "PL_FINISHES", "localizations" : [ { "description" : "Five riser finishes", "displayName" : "Bow Finishes", "locale" : "en_US" } ], "productID" : "com.blainemiller.pinline.pack.finishes", "referenceName" : "Bow Finishes", "type" : "NonConsumable" },
-    { "displayPrice" : "1.99", "familyShareable" : true, "internalID" : "PL_VANES", "localizations" : [ { "description" : "Five more vane colours", "displayName" : "Vanes", "locale" : "en_US" } ], "productID" : "com.blainemiller.pinline.pack.vanes", "referenceName" : "Vanes", "type" : "NonConsumable" },
-    { "displayPrice" : "1.99", "familyShareable" : true, "internalID" : "PL_LADDER", "localizations" : [ { "description" : "Nine calm shots from 18 to 50 metres", "displayName" : "Distance Ladder", "locale" : "en_US" } ], "productID" : "com.blainemiller.pinline.pack.ladder", "referenceName" : "Distance Ladder", "type" : "NonConsumable" },
-    { "displayPrice" : "1.99", "familyShareable" : true, "internalID" : "PL_CROSSWIND", "localizations" : [ { "description" : "One distance, swinging wind", "displayName" : "Crosswind Course", "locale" : "en_US" } ], "productID" : "com.blainemiller.pinline.pack.crosswind", "referenceName" : "Crosswind Course", "type" : "NonConsumable" },
-    { "displayPrice" : "1.99", "familyShareable" : true, "internalID" : "PL_NIGHTFALL", "localizations" : [ { "description" : "A forest range after dark", "displayName" : "Nightfall", "locale" : "en_US" } ], "productID" : "com.blainemiller.pinline.pack.nightfall", "referenceName" : "Nightfall", "type" : "NonConsumable" },
-    { "displayPrice" : "1.99", "familyShareable" : true, "internalID" : "PL_TRAIL", "localizations" : [ { "description" : "3D animal targets on a woodland walk", "displayName" : "3D Trail", "locale" : "en_US" } ], "productID" : "com.blainemiller.pinline.pack.trail", "referenceName" : "3D Trail", "type" : "NonConsumable" }
+    {
+      "displayPrice" : "1.99",
+      "familyShareable" : true,
+      "internalID" : "PL_FINISHES",
+      "localizations" : [
+        {
+          "description" : "Five riser finishes",
+          "displayName" : "Bow Finishes",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.blainemiller.pinline.pack.finishes",
+      "referenceName" : "Bow Finishes",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "1.99",
+      "familyShareable" : true,
+      "internalID" : "PL_VANES",
+      "localizations" : [
+        {
+          "description" : "Five more vane colours",
+          "displayName" : "Vanes",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.blainemiller.pinline.pack.vanes",
+      "referenceName" : "Vanes",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "1.99",
+      "familyShareable" : true,
+      "internalID" : "PL_LADDER",
+      "localizations" : [
+        {
+          "description" : "Nine calm shots from 18 to 50 metres",
+          "displayName" : "Distance Ladder",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.blainemiller.pinline.pack.ladder",
+      "referenceName" : "Distance Ladder",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "1.99",
+      "familyShareable" : true,
+      "internalID" : "PL_CROSSWIND",
+      "localizations" : [
+        {
+          "description" : "One distance, swinging wind",
+          "displayName" : "Crosswind Course",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.blainemiller.pinline.pack.crosswind",
+      "referenceName" : "Crosswind Course",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "1.99",
+      "familyShareable" : true,
+      "internalID" : "PL_NIGHTFALL",
+      "localizations" : [
+        {
+          "description" : "A forest range after dark",
+          "displayName" : "Nightfall",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.blainemiller.pinline.pack.nightfall",
+      "referenceName" : "Nightfall",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "1.99",
+      "familyShareable" : true,
+      "internalID" : "PL_TRAIL",
+      "localizations" : [
+        {
+          "description" : "3D animal targets on a woodland walk",
+          "displayName" : "3D Trail",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.blainemiller.pinline.pack.trail",
+      "referenceName" : "3D Trail",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "499.99",
+      "familyShareable" : false,
+      "internalID" : "PINLINE_LIFETIME",
+      "localizations" : [
+        {
+          "description" : "Unlocks every app and game for good",
+          "displayName" : "Ultimate Lifetime",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.blainemiller.pinline.suite.ultimate.lifetime",
+      "referenceName" : "Ultimate Lifetime",
+      "type" : "NonConsumable"
+    }
   ],
   "settings" : {},
-  "subscriptionGroups" : [],
-  "version" : { "major" : 4, "minor" : 0 }
+  "subscriptionGroups" : [
+    {
+      "id" : "P1C3D4E5",
+      "localizations" : [],
+      "name" : "Player Won",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "5.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "PINLINE_SUITE_PLAYERWON_MONTHLY",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Unlocks every Player Won game",
+              "displayName" : "Player Won monthly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "com.blainemiller.pinline.suite.playerwon.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "playerwon monthly",
+          "subscriptionGroupID" : "P1C3D4E5",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : []
+        },
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "49.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "PINLINE_SUITE_PLAYERWON_YEARLY",
+          "introductoryOffer" : {
+            "internalID" : "TRIAL_PLAYERWON_YEARLY",
+            "numberOfPeriods" : 1,
+            "paymentMode" : "free",
+            "subscriptionPeriod" : "P1W"
+          },
+          "localizations" : [
+            {
+              "description" : "Unlocks every Player Won game",
+              "displayName" : "Player Won yearly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "com.blainemiller.pinline.suite.playerwon.yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "playerwon yearly",
+          "subscriptionGroupID" : "P1C3D4E5",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : []
+        },
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "17.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "PINLINE_SUITE_ULTIMATE_MONTHLY",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Unlocks every Player Won game",
+              "displayName" : "Ultimate monthly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "com.blainemiller.pinline.suite.ultimate.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "ultimate monthly",
+          "subscriptionGroupID" : "P1C3D4E5",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : []
+        },
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "149.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "PINLINE_SUITE_ULTIMATE_YEARLY",
+          "introductoryOffer" : {
+            "internalID" : "TRIAL_ULTIMATE_YEARLY",
+            "numberOfPeriods" : 1,
+            "paymentMode" : "free",
+            "subscriptionPeriod" : "P1W"
+          },
+          "localizations" : [
+            {
+              "description" : "Unlocks every Player Won game",
+              "displayName" : "Ultimate yearly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "com.blainemiller.pinline.suite.ultimate.yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "ultimate yearly",
+          "subscriptionGroupID" : "P1C3D4E5",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : []
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
 }

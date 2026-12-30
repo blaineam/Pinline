@@ -20,7 +20,7 @@ struct SettingsView: View {
     @AppStorage("pinline.fletchingColor") private var fletchingColor: String = "white"
     @AppStorage("pinline.bowFinish") private var bowFinish: String = "match"
     @ObservedObject private var packs = PackStore.shared
-    @State private var showPacks = false
+    @State private var packRequest: PacksRequest?
 
     var body: some View {
         NavigationStack {
@@ -49,7 +49,7 @@ struct SettingsView: View {
                     NavigationLink {
                         FletchingColorPickerList(selection: $fletchingColor,
                                                  unlocked: packs.isUnlocked(.vanes),
-                                                 onLocked: { showPacks = true })
+                                                 onLocked: { packRequest = PacksRequest(focus: .vanes) })
                     } label: {
                         HStack {
                             Text("Fletching")
@@ -69,7 +69,7 @@ struct SettingsView: View {
                     NavigationLink {
                         BowFinishPickerList(selection: $bowFinish,
                                             unlocked: packs.isUnlocked(.finishes),
-                                            onLocked: { showPacks = true })
+                                            onLocked: { packRequest = PacksRequest(focus: .finishes) })
                     } label: {
                         HStack {
                             Text("Bow finish")
@@ -90,7 +90,7 @@ struct SettingsView: View {
                 Section {
                     Button {
                         haptics.uiSelect()
-                        showPacks = true
+                        packRequest = PacksRequest()
                     } label: {
                         Label("Packs and plans", systemImage: "shippingbox")
                     }
@@ -166,10 +166,7 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .sheet(isPresented: $showPacks) {
-                PackSheet(isPresented: $showPacks)
-                    .environmentObject(ageGate)
-            }
+            .packSheet($packRequest, ageGate: ageGate)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }

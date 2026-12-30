@@ -12,7 +12,7 @@ struct MainMenuView: View {
     @Environment(\.horizontalSizeClass) private var hSizeClass
     @State private var selectedFormat: MatchFormat = .classic
     @State private var showSettings = false
-    @State private var showPacks = false
+    @State private var packRequest: PacksRequest?
     @ObservedObject private var packs = PackStore.shared
     // Default to `true` so the title and buttons render at their final state
     // on first appear — NO animate-in. The animate-in transition was holding
@@ -52,7 +52,7 @@ struct MainMenuView: View {
         .onAppear {
             pinlog("MainMenuView.onAppear")
             animateIn()
-            if session.screenshotShowsPacks { showPacks = true }
+            if session.screenshotShowsPacks { packRequest = PacksRequest() }
             PlansOffer.center.calmMoment()
             pinlog("MainMenuView.onAppear DONE")
         }
@@ -60,10 +60,7 @@ struct MainMenuView: View {
             SettingsView()
                 .presentationDetents([.medium, .large])
         }
-        .sheet(isPresented: $showPacks) {
-            PackSheet(isPresented: $showPacks)
-                .environmentObject(session.ageGate)
-        }
+        .packSheet($packRequest, ageGate: session.ageGate)
         .onDisappear { PlansOffer.center.startedSomething() }
         .suiteOffer(PlansOffer.center) {
             PackSheet(isPresented: PlansOffer.center.presentation)
@@ -277,7 +274,7 @@ struct MainMenuView: View {
             TargetModePicker(selection: $session.preferredTargetMode, accent: peepGreen)
             RangePicker(selection: Binding(get: { session.effectiveRange }, set: { session.preferredRange = $0 }),
                         unlocked: packs.unlocked, accent: peepGreen,
-                        onLocked: { showPacks = true })
+                        onLocked: { packRequest = PacksRequest(focus: $0) })
             FormatPicker(selection: $selectedFormat, accent: peepGreen)
                 .padding(.bottom, 4)
         }
@@ -548,7 +545,7 @@ private struct RangePicker: View {
     @Binding var selection: PackID?
     let unlocked: Set<PackID>
     let accent: Color
-    let onLocked: () -> Void
+    let onLocked: (PackID?) -> Void
     @EnvironmentObject private var haptics: HapticsManager
     @EnvironmentObject private var ageGate: AgeGateService
 
@@ -560,7 +557,7 @@ private struct RangePicker: View {
                     .tracking(2)
                     .foregroundStyle(.white.opacity(0.55))
                 Spacer()
-                Button("Packs") { haptics.uiTick(); onLocked() }
+                Button("Packs") { haptics.uiTick(); onLocked(nil) }
                     .font(.caption.bold())
                     .foregroundStyle(accent)
                     .accessibilityIdentifier("menu.packs")
@@ -574,7 +571,7 @@ private struct RangePicker: View {
                         let isOpen = unlocked.contains(pack)
                         chip(title: Text(pack.title), symbol: isOpen ? pack.symbol : "lock.fill",
                              isSelected: selection == pack, id: "menu.range.\(pack.rawValue)") {
-                            if isOpen { selection = pack } else { onLocked() }
+                            if isOpen { selection = pack } else { onLocked(pack) }
                         }
                     }
                 }

@@ -8,18 +8,31 @@ final class PackUITests: PinlineUITestCase {
 
     private let free = ["-PinlineUITestFree", "1"]
 
+    private func pack(_ name: String) -> String { "com.blainemiller.pinline.pack.\(name)" }
+    private func any(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+    /// Scrolls the paywall until the element sits clear of the buy panel.
+    private func reveal(_ e: XCUIElement) {
+        for _ in 0..<14 {
+            if e.exists && e.isHittable { return }
+            any("SuiteShowcasePage").swipeUp(velocity: .slow)
+        }
+    }
+
     func testLockedRangeOpensThePackSheetWithTheOptionalNote() {
         launch(extraArgs: free)
         assertOnMenu()
         waitFor(button("menu.range.random"))
         button("menu.range.ladder").tap()
-        waitFor(text("PackTitle"))
-        let note = text("PackSupportNote")
-        XCTAssertTrue(waitFor(note).label.contains("completely optional"))
-        XCTAssertTrue(el("PackRestoreButton").exists)
-        XCTAssertTrue(el("PackFreePickBanner").exists, "the one free pick is offered")
-        XCTAssertTrue(el("PackRow.vanes").exists && el("PackRow.ladder").exists)
-        button("PackDoneButton").tap()
+        waitFor(any("SuiteShowcaseHeadline"))
+        XCTAssertTrue(waitFor(any("SuiteOffer.\(pack("ladder"))")).isSelected, "the tapped range is the one offered")
+        XCTAssertTrue(any("SuiteShowcaseRestore").exists)
+        XCTAssertTrue(any("SuiteShowcaseFreePick").exists, "the one free pick is offered")
+        XCTAssertTrue(any("SuiteShowcaseTerms").exists && any("SuiteShowcasePrivacy").exists)
+        reveal(any("SuitePack.\(pack("vanes"))"))
+        XCTAssertTrue(any("SuitePack.\(pack("vanes"))").exists)
+        reveal(any("SuiteSupportNote"))
+        XCTAssertTrue(waitFor(any("SuiteSupportNote")).label.contains("completely optional"))
+        button("SuiteShowcaseClose").tap()
         assertOnMenu()
     }
 
@@ -34,7 +47,9 @@ final class PackUITests: PinlineUITestCase {
         launch(extraArgs: free)
         assertOnMenu()
         button("menu.packs").tap()
-        waitFor(text("PackTitle"))
+        waitFor(any("SuiteShowcaseHeadline"))
+        reveal(any("SuiteBundle.ultimate"))
+        XCTAssertTrue(any("SuiteBundle.playerWon").exists && any("SuiteBundle.ultimate").exists, "both bundles are offered")
     }
 
     func testAnimalRangeIsHiddenUntilAdultVerified() {
@@ -42,6 +57,10 @@ final class PackUITests: PinlineUITestCase {
         assertOnMenu()
         waitFor(button("menu.range.ladder"))
         XCTAssertFalse(button("menu.range.trail").exists)
+        button("menu.packs").tap()
+        waitFor(any("SuiteShowcaseHeadline"))
+        reveal(any("SuiteSupportNote"))
+        XCTAssertFalse(any("SuitePack.\(pack("trail"))").exists, "the animal range is not sold to a minor")
         app.terminate()
         launch(age: .adult, extraArgs: free)
         assertOnMenu()
@@ -58,15 +77,16 @@ final class PackUITests: PinlineUITestCase {
         var swipes = 0
         while !teal.isHittable && swipes < 6 { app.swipeUp(); swipes += 1 }
         waitFor(teal).tap()
-        waitFor(text("PackTitle"))
-        button("PackDoneButton").tap()
+        waitFor(any("SuiteShowcaseHeadline"))
+        XCTAssertTrue(waitFor(any("SuiteOffer.\(pack("vanes"))")).isSelected, "the tapped gear is the one offered")
+        button("SuiteShowcaseClose").tap()
     }
 
     func testHermeticModeRunsUnlockedAndPlaysARange() {
         launch()
         assertOnMenu()
         button("menu.range.ladder").tap()
-        XCTAssertFalse(text("PackTitle").waitForExistence(timeout: 2))
+        XCTAssertFalse(any("SuiteShowcaseHeadline").waitForExistence(timeout: 2))
         waitForSelected(button("menu.range.ladder"))
         button("menu.solo").tap()
         waitForGameHUD()
