@@ -178,6 +178,12 @@ struct MainMenuView: View {
 
     private var topBar: some View {
         HStack {
+            SuitePlansButton(owned: packs.ownsSomething, colors: [Color(red: 0.78, green: 0.46, blue: 0.36), Color(red: 0.25, green: 0.28, blue: 0.52)]) {
+                haptics.uiSelect()
+                packRequest = PacksRequest()
+            }
+            .padding(.leading, 12)
+            .padding(.top, 6)
             Spacer()
             Button {
                 haptics.uiSelect()
