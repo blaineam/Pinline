@@ -1,4 +1,5 @@
 import XCTest
+import StoreKitTest
 
 /// Shared launch + wait helpers for the functional UI suite.
 ///
@@ -8,6 +9,19 @@ import XCTest
 /// few label assertions (and imperial units) are stable on any host.
 class PinlineUITestCase: XCTestCase {
 
+    /// The scheme's StoreKit configuration applies to Run only, so each UI test opens the local store itself.
+    private var store: SKTestSession?
+
+    private func openStore() {
+        do {
+            let session = try SKTestSession(configurationFileNamed: "Pinline")
+            session.resetToDefaultState()
+            session.disableDialogs = true
+            session.clearTransactions()
+            store = session
+        } catch { XCTFail("the local store did not open: \(error)") }
+    }
+
     var app: XCUIApplication!
 
     /// Generous ceiling for SceneKit range loads / arrow flights on a busy
@@ -16,6 +30,7 @@ class PinlineUITestCase: XCTestCase {
     let quick: TimeInterval = 10
 
     override func setUpWithError() throws {
+        openStore()
         continueAfterFailure = false
         // Shared simulators may be left rotated by other suites; every
         // layout assertion here is portrait.
