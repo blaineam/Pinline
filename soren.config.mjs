@@ -66,6 +66,16 @@ export default {
     //    only real host), haptics/audio toggles, and the DEBUG -UITestRoute
     //    fixtures the UI suite relies on. Dedicated `PinlineTests` scheme so the `Pinline` scheme's
     //    test action stays the screenshot capture rig.
+    // Run before unit-ios: a new simulator's first StoreKit test process cannot buy. Its own build folder, so the unit
+    // suite's coverage report is not changed by it.
+    'storekit-prime': {
+      type: 'xcodebuild-test', project: 'Pinline.xcodeproj', scheme: 'PinlineTests',
+      destination: `platform=iOS Simulator,name=iPhone 17 Pro,OS=${process.env.GITHUB_ACTIONS ? 'latest' : '27.0'}`, xcodegen: true,
+      derivedDataPath: `${process.env.HOME}/Library/Developer/Xcode/DerivedData/soren-pinline-prime`,
+      extraArgs: ['-only-testing:PinlineTests/StoreKitPrimeTests', '-collect-test-diagnostics', 'never'],
+      description: 'Opens the local StoreKit store once on a new simulator',
+    },
+
     'unit-ios': {
       type: 'xcodebuild-test',
       project: 'Pinline.xcodeproj',
