@@ -11,7 +11,28 @@
 // / `project` path below is relative to the repo root.
 export default {
   name: 'Pinline',
+  github: { repo: 'blaineam/Pinline', workflow: 'pipeline.yml' },
   suites: {
+    // Focused checks for the paywall change (.github/pipeline.json): purchases, restores, earlier buyers, the paywall.
+    'wave-unit': {
+      type: 'xcodebuild-test', project: 'Pinline.xcodeproj', scheme: 'PinlineTests',
+      destination: 'platform=iOS Simulator,name=Wave iPhone', xcodegen: true, buildGroup: 'app',
+      extraArgs: ['-only-testing:PinlineTests/PackBillingDisclosureTests', '-only-testing:PinlineTests/LifetimeCardTests', '-only-testing:PinlineTests/PackStoreTests', '-only-testing:PinlineTests/PlayerWonRegistryTests', '-only-testing:PinlineTests/PurchaseFlowTests', '-collect-test-diagnostics', 'never'],
+      description: 'Purchases, restores, earlier buyers, plan registry',
+    },
+    'wave-ui-iphone': {
+      type: 'xcodebuild-test', project: 'Pinline.xcodeproj', scheme: 'PinlineUITests',
+      destination: 'platform=iOS Simulator,name=Wave iPhone', xcodegen: true, buildGroup: 'ui',
+      extraArgs: ['-only-testing:PinlineUITests/PackUITests', '-only-testing:PinlineUITests/ReviewShotUITests', '-collect-test-diagnostics', 'never'],
+      description: 'Paywall on iPhone',
+    },
+    'wave-ui-ipad': {
+      type: 'xcodebuild-test', project: 'Pinline.xcodeproj', scheme: 'PinlineUITests',
+      destination: 'platform=iOS Simulator,name=Wave iPad', xcodegen: true, buildGroup: 'ui',
+      extraArgs: ['-only-testing:PinlineUITests/PackUITests', '-collect-test-diagnostics', 'never'],
+      description: 'Paywall on iPad',
+    },
+    'wave-upgrade': { type: 'cmd', cmd: 'scripts/upgrade-check.sh', description: 'Opens over the data of the build before this change' },
     // Store screenshots through Hank (iPhone, English): Hank boots/queues the simulator, pins the status bar, and rejects
     // leaked status bars, unsettled frames and blank frames. Any failed frame fails the suite.
     screenshots: { type: 'cmd', cmd: 'Tools/capture_screenshots_hank.sh', env: { CAP_DEVICES: 'iphone-6.9', CAP_LOCALES: 'en-US', HANK_SHOTS_OUT: 'soren-artifacts/hank-shots', KERN_SHOTS_OUT: 'soren-artifacts/hank-shots', SHOTS_DIR: 'soren-artifacts/hank-shots' }, description: 'Hank-driven iPhone store screenshots with capture guards', tags: ['screenshots'] },
