@@ -291,9 +291,7 @@ A few decisions worth flagging:
 
 ## License
 
-All rights reserved. Source visible on GitHub; redistribution / re-publishing
-requires written permission.
-
----
-
-<sub>Built with 🎯 by [Blaine Miller](https://wemiller.com)</sub>
+Pinline is free software under the [GNU AGPL, version 3 or later](LICENSE). Copyright (C) Blaine Miller.
+The name, icon and artwork are not part of that license: see [TRADEMARKS.md](TRADEMARKS.md).
+Third-party parts keep their own licenses: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Outside contributions need the [contributor agreement](CLA.md).
