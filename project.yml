@@ -142,6 +142,9 @@ targets:
       - path: PinlineTests
     settings:
       base:
+        # StoreKitTest's own header uses a deprecated StoreKit type; without this its module will not build under
+        # warnings-as-errors. Swift warnings are still errors.
+        OTHER_SWIFT_FLAGS: "$(inherited) -Xcc -Wno-error=deprecated-declarations"
         PRODUCT_BUNDLE_IDENTIFIER: com.blainemiller.pinline.Tests
         GENERATE_INFOPLIST_FILE: YES
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Pinline.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Pinline"
