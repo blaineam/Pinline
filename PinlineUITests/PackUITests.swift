@@ -14,7 +14,7 @@ final class PackUITests: PinlineUITestCase {
     private func reveal(_ e: XCUIElement) {
         for _ in 0..<14 {
             if e.exists && e.isHittable { return }
-            any("SuiteShowcasePage").swipeUp(velocity: .slow)
+            app.swipeUp(velocity: .slow)
         }
     }
 
@@ -49,7 +49,7 @@ final class PackUITests: PinlineUITestCase {
         button("menu.packs").tap()
         waitFor(any("SuiteShowcaseHeadline"))
         reveal(any("SuiteBundle.ultimate"))
-        XCTAssertTrue(any("SuiteBundle.playerWon").exists && any("SuiteBundle.ultimate").exists, "both bundles are offered")
+        XCTAssertTrue(any("SuiteBundle.playerwon").exists && any("SuiteBundle.ultimate").exists, "both bundles are offered")
     }
 
     func testAnimalRangeIsHiddenUntilAdultVerified() {
