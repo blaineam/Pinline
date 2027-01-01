@@ -22,7 +22,7 @@ Tre formati, il più lungo dura dodici minuti. Tu e il tuo avversario alternate 
 
 TRE MODI DI GIOCARE.
 • Passa e gioca su un solo dispositivo: perfetto per i tornei intorno al tavolo di cucina.
-• Online con Game Center: Apple ti trova un avversario in pochi secondi. Niente account, niente server, niente accessi sospetti.
+• Online con Game Center: Apple ti trova un avversario in pochi secondi. Niente account, niente accessi sospetti.
 • Dentro iMessage: avvia una partita da qualsiasi conversazione, il tuo avversario tira il suo turno direttamente nel fumetto. La partita continua a vivere nei messaggi finché qualcuno non vince.
 
 MECCANICHE DA VERO TIRO CON L'ARCO.
@@ -42,7 +42,7 @@ La musica non si ripete mai allo stesso modo. Il vento non soffia mai due volte 
 GRATIS, CON EXTRA FACOLTATIVI.
 Tutte le modalità, gli scenari, i bersagli e le classifiche sono gratis. I pacchetti facoltativi a pagamento unico (1,99 $ ciascuno, acquisto in-app) aggiungono look e campi di tiro selezionati: Finiture dell'arco e Alette (colori), più i campi Scala delle distanze, Percorso con vento laterale, Calar della notte e Sentiero 3D. Scegli un pacchetto gratis, una sola volta. Un abbonamento facoltativo a Player Won sblocca tutti i pacchetti finché sei abbonato. Niente pubblicità, niente timer, e nulla di ciò che acquisti cambia il gioco.
 
-Privacy: Pinline usa Game Center per le partite online e per la classifica globale. Non gestiamo server. Non raccogliamo dati di telemetria. Non possiamo vedere le tue partite.
+Privacy: Pinline usa Game Center per le partite online e per la classifica globale. Una partita con link d'invito passa da un piccolo relay che la trasmette e non conserva nulla. Non raccogliamo dati di telemetria.
 
 Realizzato per iPhone e iPad, iOS 17 o successivo.
 

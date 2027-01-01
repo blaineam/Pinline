@@ -25,7 +25,7 @@ points wins. Tie and we go to sudden death.
 THREE WAYS TO PLAY.
 • Pass-and-play on one device — perfect for kitchen-table tournaments.
 • Online through Game Center — Apple matchmakes you in seconds. No accounts,
-  no servers, no sketchy logins.
+  no sketchy logins.
 • Inside iMessage — start a match from any thread, your opponent takes their
   turn right in the bubble. The match keeps living in your messages until
   someone wins.
@@ -55,8 +55,8 @@ FREE TO PLAY, OPTIONAL EXTRAS.
 Every mode, scene, target and leaderboard is free. Optional one-time packs ($1.99 each, in-app purchase) add looks and curated ranges: Bow Finishes and Vanes (colours), plus the Distance Ladder, Crosswind Course, Nightfall and 3D Trail ranges. Pick one pack free, once. A Player Won subscription (optional) unlocks every pack while you subscribe. No ads, no timers, and nothing you buy changes how the game plays.
 
 Privacy: Pinline uses Game Center for online matchmaking and the global
-leaderboard. We don't run servers. We don't collect telemetry. We can't
-see your matches.
+leaderboard. A match by invite link goes through a small relay that
+passes it on and stores nothing. We don't collect telemetry.
 
 Built for iPhone and iPad, iOS 17 or later.
 

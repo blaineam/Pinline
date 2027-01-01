@@ -24,7 +24,7 @@ TROIS FAÇONS DE JOUER.
 • Chacun son tour sur un seul appareil — parfait pour les tournois
   autour de la table.
 • En ligne via Game Center — Apple vous trouve un adversaire en quelques
-  secondes. Pas de compte, pas de serveur, pas de connexion douteuse.
+  secondes. Pas de compte, pas de connexion douteuse.
 • Dans iMessage — lancez une partie depuis n'importe quelle conversation,
   votre adversaire joue son tour directement dans la bulle. La partie vit
   dans vos messages jusqu'à ce que quelqu'un l'emporte.
@@ -49,7 +49,7 @@ La musique ne boucle jamais deux fois de la même manière. Le vent ne souffle j
 GRATUIT, AVEC DES EXTRAS FACULTATIFS.
 Tous les modes, décors, cibles et classements sont gratuits. Des packs facultatifs à achat unique (1,99 $ chacun, achat intégré) ajoutent des looks et des parcours choisis : Finitions d'arc et Empennages (couleurs), ainsi que les parcours Échelle de distances, Parcours plein vent, Tombée de la nuit et Piste 3D. Choisissez un pack gratuit, une seule fois. Un abonnement facultatif Player Won débloque tous les packs tant que vous êtes abonné. Pas de pub, pas de minuteurs, et rien de ce que vous achetez ne change le jeu.
 
-Confidentialité : Pinline utilise Game Center pour les parties en ligne et le classement mondial. Nous n'avons pas de serveurs. Nous ne collectons aucune donnée. Nous ne voyons pas vos parties.
+Confidentialité : Pinline utilise Game Center pour les parties en ligne et le classement mondial. Une partie par lien d'invitation passe par un petit relais qui la transmet et ne conserve rien. Nous ne collectons aucune donnée.
 
 Conçu pour iPhone et iPad, iOS 17 ou version ultérieure.
 

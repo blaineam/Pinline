@@ -22,7 +22,7 @@ Tres formatos, y el más largo dura doce minutos. Tu rival y tú alternáis flec
 
 TRES FORMAS DE JUGAR.
 • Por turnos en un solo dispositivo: perfecto para torneos de sobremesa.
-• En línea con Game Center: Apple te busca rival en segundos. Sin cuentas, sin servidores, sin registros raros.
+• En línea con Game Center: Apple te busca rival en segundos. Sin cuentas, sin registros raros.
 • Dentro de iMessage: empieza una partida desde cualquier conversación y tu rival juega su turno en la propia burbuja. La partida sigue viva en tus mensajes hasta que alguien gana.
 
 MECÁNICAS DE TIRO REALES.
@@ -42,7 +42,7 @@ La música nunca se repite igual. El viento nunca sopla dos veces seguidas en la
 GRATIS PARA JUGAR, EXTRAS OPCIONALES.
 Todos los modos, escenarios, blancos y clasificaciones son gratis. Los paquetes opcionales de pago único (1,99 $ cada uno, compra integrada) añaden estilos y campos de tiro seleccionados: Acabados de arco y Plumas (colores), además de los campos Escalera de distancias, Curso de viento cruzado, Anochecer y Sendero 3D. Elige un paquete gratis, una sola vez. Una suscripción opcional a Player Won desbloquea todos los paquetes mientras estés suscrito. Sin anuncios, sin temporizadores, y nada de lo que compres cambia cómo se juega.
 
-Privacidad: Pinline usa Game Center para el emparejamiento en línea y la clasificación global. No tenemos servidores. No recopilamos telemetría. No podemos ver tus partidas.
+Privacidad: Pinline usa Game Center para el emparejamiento en línea y la clasificación global. Una partida por enlace de invitación pasa por un pequeño relé que la transmite y no guarda nada. No recopilamos telemetría.
 
 Diseñado para iPhone y iPad, iOS 17 o posterior.
 

@@ -22,7 +22,7 @@ Drei Formate, das längste dauert zwölf Minuten. Du und dein Gegner schießt ab
 
 DREI SPIELMODI.
 • Pass-and-Play auf einem Gerät – perfekt für Turniere am Küchentisch.
-• Online über Game Center – Apple findet in Sekunden einen Gegner. Keine Konten, keine Server, keine zwielichtigen Logins.
+• Online über Game Center – Apple findet in Sekunden einen Gegner. Keine Konten, keine zwielichtigen Logins.
 • In iMessage – starte ein Match aus jedem Chat heraus, dein Gegner zieht direkt in der Nachrichtenblase. Das Match lebt in euren Nachrichten weiter, bis jemand gewinnt.
 
 ECHTE BOGENSPORT-MECHANIK.
@@ -42,7 +42,7 @@ Die Musik wiederholt sich nie auf dieselbe Weise. Der Wind weht nie zweimal hint
 KOSTENLOS SPIELEN, OPTIONALE EXTRAS.
 Alle Modi, Szenen, Ziele und Bestenlisten sind kostenlos. Optionale Einmal-Pakete (je 1,99 $, In-App-Kauf) bieten neue Looks und kuratierte Ranges: Bogen-Finishes und Federn (Farben) sowie die Ranges Distanzleiter, Seitenwind-Parcours, Nachtanbruch und 3D-Pfad. Ein Paket wählst du einmalig gratis. Ein optionales Player-Won-Abo schaltet alle Pakete frei, solange du abonniert bist. Keine Werbung, keine Timer, und nichts, was du kaufst, verändert das Spiel.
 
-Datenschutz: Pinline nutzt Game Center für Online-Matchmaking und die weltweite Bestenliste. Wir betreiben keine Server. Wir erfassen keine Telemetriedaten. Wir können deine Matches nicht sehen.
+Datenschutz: Pinline nutzt Game Center für Online-Matchmaking und die weltweite Bestenliste. Ein Match per Einladungslink läuft über ein kleines Relay, das es weitergibt und nichts speichert. Wir erfassen keine Telemetriedaten.
 
 Entwickelt für iPhone und iPad, iOS 17 oder neuer.
 

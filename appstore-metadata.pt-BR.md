@@ -22,7 +22,7 @@ Três formatos, e o mais longo dura doze minutos. Você e seu oponente alternam 
 
 TRÊS MODOS DE JOGAR.
 • Passa-e-joga num aparelho só — perfeito para torneios na mesa da cozinha.
-• Online pelo Game Center — a Apple encontra um adversário em segundos. Sem contas, sem servidores, sem logins duvidosos.
+• Online pelo Game Center — a Apple encontra um adversário em segundos. Sem contas, sem logins duvidosos.
 • Dentro do iMessage — comece uma partida em qualquer conversa e seu oponente joga a vez dele ali mesmo, no balão. A partida segue viva nas suas mensagens até alguém vencer.
 
 MECÂNICA DE TIRO COM ARCO DE VERDADE.
@@ -42,7 +42,7 @@ A música nunca se repete do mesmo jeito. O vento nunca sopra duas vezes seguida
 GRÁTIS PARA JOGAR, EXTRAS OPCIONAIS.
 Todos os modos, cenários, alvos e rankings são grátis. Pacotes opcionais de compra única (US$ 1,99 cada, compra no app) acrescentam visuais e campos de tiro selecionados: Acabamentos do arco e Penas (cores), além dos campos Escada de Distâncias, Percurso de Vento Cruzado, Anoitecer e Trilha 3D. Escolha um pacote grátis, uma única vez. Uma assinatura opcional do Player Won libera todos os pacotes enquanto você for assinante. Sem anúncios, sem temporizadores, e nada do que você compra muda a jogabilidade.
 
-Privacidade: o Pinline usa o Game Center para as partidas online e o ranking global. Não temos servidores. Não coletamos telemetria. Não conseguimos ver suas partidas.
+Privacidade: o Pinline usa o Game Center para as partidas online e o ranking global. Uma partida por link de convite passa por um pequeno relay que a repassa e não guarda nada. Não coletamos telemetria.
 
 Feito para iPhone e iPad, iOS 17 ou posterior.
 
